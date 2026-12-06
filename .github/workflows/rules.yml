@@ -1,0 +1,43 @@
+# The rules repository's task: build the rule-sets from rules/ and publish them under a release tag.
+# This file is part of the SubNexus app and is written here by its sync; edit it in the app's sources.
+name: rules
+
+on:
+  # The app synced new rules (or a newer engine): everything the sync writes is listed here.
+  push:
+    branches: [main]
+    paths:
+      - "rules/**"
+      - "config/settings.json"
+      - "engine/**"
+      - ".github/workflows/rules.yml"
+  # The third-party rule sources change by themselves.
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+# One build at a time, and a build in progress is finished, not cancelled: its tag may be what a client waits for.
+concurrency:
+  group: rules
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the engine's one dependency
+        run: python -m pip install pyyaml
+      - name: Build the rule-sets, check their URLs, publish under a release tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROXY_TOOLS_ROOT: ${{ github.workspace }}
+          PYTHONPATH: ${{ github.workspace }}/engine
+        run: python -m proxy_tools.rules.task

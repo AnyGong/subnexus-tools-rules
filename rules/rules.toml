@@ -1,0 +1,401 @@
+# ====================
+[[groups]]
+name = "lan"
+proxy = "lan"
+rule-files-only = true
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/private.json"
+note = "私有 IP 地址段"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/private.json"
+note = "私有域名"
+
+# ====================
+[[groups]]
+name = "china"
+proxy = "direct"
+no-resolve-ip = true
+
+[groups.singbox]
+rule-set-no-domain = true
+rule-set-no-process = true
+
+[groups.surge]
+rule-set-no-domain = true
+rule-set-no-process = true
+rule-set-no-ip = true
+
+[groups.mihomo]
+rule-files-only = true
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/cn.json"
+note = "中国 IP 地址段"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/cn.json"
+note = "国内 AI 服务域名/IP"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/cn.json"
+note = "中国域名"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/ip/domestic.json"
+note = "阿里云 & 腾讯云 IP 段"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/ip/china_ip.json"
+note = "中国 IP 段"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/non_ip/apple_cdn.json"
+note = "Apple 中国 CDN"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/non_ip/apple_cn.json"
+note = "Apple 中国服务"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/non_ip/microsoft_cdn.json"
+note = "微软中国 CDN"
+
+[[groups.sources]]
+url = "rules/custom/direct_paypal.json"
+note = "paypal 国内支付"
+
+[[groups.sources]]
+url = "rules/custom/direct_china-app-process.json"
+note = "国内应用进程规则"
+
+# ====================
+[[groups]]
+name = "youtube"
+proxy = "媒体社交"
+no-resolve-ip = true
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/youtube.json"
+note = "YouTube 域名（单独处理，避免与 Google/AI 混淆）"
+
+# ====================
+[[groups]]
+name = "none-cn-ai"
+proxy = "国外AI"
+no-resolve-ip = true
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/anthropic.json"
+note = "Anthropic / Claude AI 域名"
+
+[[groups.sources]]
+url = "rules/custom/proxy_ai-process-claude.json"
+note = "Claude AI 进程规则"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/openai.json"
+note = "OpenAI 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/google-ai.json"
+note = "Google AI 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/x-ai.json"
+note = "xAI 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/perplexity.json"
+note = "Perplexity 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/meta-ai.json"
+note = "Meta AI 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/mistral-ai.json"
+note = "Mistral AI 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/copilot.json"
+note = "GitHub Copilot 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/cursor.json"
+note = "Cursor 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/windsurf.json"
+note = "Windsurf 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/jetbrains-ai.json"
+note = "JetBrains AI 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/augment-code.json"
+note = "Augment Code 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/sourcegraph.json"
+note = "Sourcegraph 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/amazon-q.json"
+note = "Amazon Q 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/openrouter.json"
+note = "OpenRouter 域名"
+
+[[groups.sources]]
+url = "rules/custom/proxy_ai-process.json"
+note = "AI 进程规则"
+
+[[groups.sources]]
+url = "rules/custom/proxy_ai-support.json"
+note = "AI 支持规则"
+
+# ====================
+[[groups]]
+name = "google"
+proxy = "Google"
+no-resolve-ip = true
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/google.json"
+note = "Google 域名（保持与国外 AI 一致，防止授权泄漏）"
+
+# ====================
+[[groups]]
+name = "media-sns"
+proxy = "媒体社交"
+no-resolve-ip = true
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/netflix.json"
+note = "Netflix 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/disney.json"
+note = "Disney+ 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/primevideo.json"
+note = "Prime Video 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/spotify.json"
+note = "Spotify 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/twitch.json"
+note = "Twitch 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/hulu.json"
+note = "Hulu 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/apple-tvplus.json"
+note = "Apple TV+ 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/steam.json"
+note = "Steam 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/facebook.json"
+note = "Facebook 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/instagram.json"
+note = "Instagram 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/twitter.json"
+note = "Twitter / X 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/telegram.json"
+note = "Telegram 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/whatsapp.json"
+note = "WhatsApp 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/discord.json"
+note = "Discord 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/reddit.json"
+note = "Reddit 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/line.json"
+note = "LINE 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/signal.json"
+note = "Signal 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/netflix.srs"
+note = "Netflix IP 段"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/telegram.srs"
+note = "Telegram IP 段"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/twitter.srs"
+note = "Twitter IP 段"
+
+[[groups.sources]]
+url = "rules/custom/proxy_telegram-process.json"
+note = "Twitter 进程"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geoip/facebook.srs"
+note = "Facebook IP 段"
+
+# ====================
+[[groups]]
+name = "tiktok"
+proxy = "国际抖音"
+no-resolve-ip = true
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/sing/geo/geosite/tiktok.json"
+note = "TikTok 域名（非香港地区使用）"
+
+# ====================
+[[groups]]
+name = "devcode-tools"
+proxy = "开发依赖"
+no-resolve-ip = true
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/midjourney.json"
+note = "Midjourney 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/stability-ai.json"
+note = "Stability AI 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/black-forest-labs.json"
+note = "Black Forest Labs 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/ideogram.json"
+note = "Ideogram 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/adobe-firefly.json"
+note = "Adobe Firefly 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/leonardo-ai.json"
+note = "Leonardo AI 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/recraft.json"
+note = "Recraft 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/lovart.json"
+note = "Lovart 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/openart.json"
+note = "OpenArt 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/clipdrop.json"
+note = "Clipdrop 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/suno.json"
+note = "Suno 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/udio.json"
+note = "Udio 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/runway.json"
+note = "Runway 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/pika.json"
+note = "Pika 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/luma-ai.json"
+note = "Luma AI 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/heygen.json"
+note = "HeyGen 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/synthesia.json"
+note = "Synthesia 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/descript.json"
+note = "Descript 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/elevenlabs.json"
+note = "ElevenLabs 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/huggingface.json"
+note = "Hugging Face 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/civitai.json"
+note = "Civitai 域名"
+
+[[groups.sources]]
+url = "https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/sing-box/comfyui.json"
+note = "ComfyUI 域名"
+
+[[groups.sources]]
+url = "rules/custom/proxy_devtools.json"
+note = "开发工具规则"
+
+# ====================
+[[groups]]
+name = "global-cdn"
+proxy = "proxy"
+no-resolve-ip = true
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/domainset/download.json"
+note = "下载域名集"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/non_ip/cdn.json"
+note = "CDN 域名"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/domainset/cdn.json"
+note = "CDN 域名集"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/non_ip/apple_services.json"
+note = "Apple 国外服务"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/non_ip/microsoft.json"
+note = "微软国外服务"
+
+[[groups.sources]]
+url = "https://gitlab.com/SukkaW/ruleset.skk.moe/raw/master/sing-box/non_ip/global.json"
+note = "全球域名"
