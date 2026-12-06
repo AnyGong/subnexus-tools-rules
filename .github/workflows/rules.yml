@@ -37,7 +37,7 @@ jobs:
         run: python -m pip install pyyaml
       - name: Build the rule-sets, check their URLs, publish under a release tag
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.REPO_GITHUB_TOKEN }}
           PROXY_TOOLS_ROOT: ${{ github.workspace }}
           PYTHONPATH: ${{ github.workspace }}/engine
         run: python -m proxy_tools.rules.task
