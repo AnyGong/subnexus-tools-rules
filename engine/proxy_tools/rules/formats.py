@@ -243,8 +243,7 @@ def compile_to_srs(sing_box_bin: str, json_path: Path, srs_path: Path):
             capture_output=True, text=True, timeout=60,
         )
     except FileNotFoundError:
-        return False, (f"'{sing_box_bin}' binary not found on PATH — install the sing-box "
-                       f"CLI in the workflow before running this script.")
+        return False, f"'{sing_box_bin}' was not found or cannot be run"
     except subprocess.TimeoutExpired:
         return False, "compile timed out after 60s"
 
@@ -325,8 +324,7 @@ def _run_mihomo_convert(mihomo_bin: str, behavior: str, payload_lines: list, out
                 capture_output=True, text=True, timeout=60,
             )
         except FileNotFoundError:
-            return False, (f"'{mihomo_bin}' binary not found on PATH — install the mihomo "
-                           f"CLI in the workflow before running this script.")
+            return False, f"'{mihomo_bin}' was not found or cannot be run"
         except subprocess.TimeoutExpired:
             return False, "compile timed out after 60s"
     finally:

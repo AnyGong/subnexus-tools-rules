@@ -293,6 +293,7 @@ def ensure_binary(tool: str, *, bin_dir: Path, cache_dir: Path, project_root: Pa
         return str(bin_path) if bin_path.is_file() else None
 
     installed_ver = _local_version(bin_path, tool)
-    log(f"{tool}: installed {version} to {bin_path}" + (f" ({installed_ver})" if installed_ver else ""),
+    first_line = installed_ver.splitlines()[0] if installed_ver else ""
+    log(f"{tool}: installed {version} to {bin_path}" + (f" ({first_line})" if first_line else ""),
         level=Level.SUCCESS, phase=Phase.INIT)
     return str(bin_path)

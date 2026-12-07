@@ -21,16 +21,19 @@ concurrency:
   group: rules
   cancel-in-progress: false
 
+# The job's own token only reads (the checkout); the engine pushes with REPO_GITHUB_TOKEN.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install the engine's one dependency
