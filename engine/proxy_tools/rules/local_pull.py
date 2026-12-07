@@ -1,16 +1,17 @@
 """The last step of the rules stage: pull the snapshot the rules repository built into --rules-dir.
 
-The rules are built by the repository's workflow (task.py); this module only takes what it published, once
-repo_sync.wait_for_build has seen the tag built from the rules the workspace holds. Which snapshot -- that tag or the
+The rules are built by the repository's workflow (task.py); this module only takes what it published, once the
+repository has recorded a build of the rules the workspace holds (repo_sync.built_tag, repo_sync.wait_for_build). Which snapshot -- that tag or the
 'main' branch -- is decided by settings.json's 'rules_cdn_ref' alone (cdn.load_rules_cdn_ref_mode()); --cdn-base-url
 contributes only the owner/repo.
 
 What a pull brings is what a local run needs: the aggregate configs plus every per-block file under singbox/, surge/
 and mihomo/ (publish.pull_published_snapshot). The tag is immutable, so the whole pulled set is one snapshot.
 
-The directory records which tag it holds (sync_state.py). A run that finds the latest tag already held, for the same
-rule-set inputs, pulls nothing: the repository rebuilds on a schedule, so this is the usual run. 'main'
-(rules_cdn_ref) moves under a name that does not change, so it is always pulled.
+The directory records which tag it holds (sync_state.py). A run that finds the tag the repository built from these
+rules already held, for the same rule-set inputs, pulls nothing; a newer build of them (the repository rebuilds on a
+schedule, to follow the third-party sources) is pulled. 'main' (rules_cdn_ref) moves under a name that does not change,
+so it is always pulled.
 
 The pulled snapshot is checked against the workspace's own digest (route_output.rules_digest): a snapshot built from
 other rules is refused, never used. A failed pull fails the stage; nothing falls back to an older snapshot, since an
@@ -20,6 +21,8 @@ What was pulled is recorded (github.write_record) so the assemble stage names it
 of the configs against the files the snapshot holds.
 """
 from __future__ import annotations
+
+from pathlib import Path
 
 from ..console import log, phase, Level, Outcome, Phase
 from ..paths import CUSTOM_RULES_DIR
@@ -36,11 +39,15 @@ from .run_context import StageContext
 from .sync_state import SyncState, clear_state, holds, read_state, write_state
 
 
+def digest_of(rules_file: Path, settings_path: Path) -> str:
+    """What the workspace's rule-set inputs hash to now, the value the repository records a build under: rules.toml, the
+    local sources beside it and the special groups' names, in the current rule-set layout."""
+    outbound_names = resolve_outbound_display_names(load_special_groups(settings_path))
+    return rules_file_sha256(rules_file, outbound_names, CUSTOM_RULES_DIR)
+
+
 def local_digest(ctx: StageContext) -> str:
-    """What the workspace's rule-set inputs hash to now: rules.toml, the local sources beside it and the special groups'
-    names, in the current rule-set layout."""
-    outbound_names = resolve_outbound_display_names(load_special_groups(ctx.settings_path))
-    return rules_file_sha256(ctx.rules_file, outbound_names, CUSTOM_RULES_DIR)
+    return digest_of(ctx.rules_file, ctx.settings_path)
 
 
 def _apply_initial_path(ctx: StageContext) -> None:

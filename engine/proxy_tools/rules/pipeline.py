@@ -1,24 +1,30 @@
 """The app's rules stage: the rules in the workspace -> the rules repository -> the snapshot it built -> generated/rules/.
 
 Nothing is fetched or compiled on this machine. The rules repository (cdn.CDN_REPO_BASE) builds them in its own
-workflow (task.py); this stage makes sure it builds the rules as they stand in the workspace, and takes the result:
+workflow (task.py); this stage makes sure it has built the rules as they stand in the workspace, and takes the result.
+Where the rules stand decides what it does (`digest` is route_output.rules_digest of the workspace's inputs, and a rules
+set is built when the repository's main branch has the directory `rules.sha256-tag/<digest>/`, repo_sync.built_tag):
 
-    1. sync     repo_sync.sync_repository mirrors rules/ (rules.toml and custom/) into the repository, with the
-                special groups' names the build needs and the engine and workflow that run it. A sync that changes
-                nothing pushes nothing.
-    2. wait     repo_sync.wait_for_build waits until the newest published tag was built from the digest of the
-                workspace's inputs (route_output.rules_digest), so the rule files the configs reference are never
-                older than the rules the person edited. A build that failed ends the wait with its address.
-    3. pull     local_pull.pull_built_snapshot copies the snapshot's aggregates and per-block files into --rules-dir
-                (default generated/rules), checks its rules.sha256 against the same digest and records which tag the
-                directory holds (sync_state.py) and what it holds (github.write_record), so the assemble stage names
-                the tag in every URL and checks every URL against the files.
+    built        the repository already built these rules: nothing is pushed, and the newest tag built from them is
+                 pulled -- the configs then reference that tag.
+    synced, not  the repository holds these rules (a sync finds nothing to push) but has not finished building them:
+    built        the stage waits until the build is recorded, then pulls.
+    not synced   repo_sync.sync_repository mirrors rules/ (rules.toml and custom/) into the repository, with the special
+                 groups' names the build needs and the engine and workflow that run it. The push starts the workflow;
+                 the stage waits for the build like above.
+
+The wait watches the workflow's run, so a build that failed ends it at once with the run's address. A build the
+repository records is what local_pull.pull_built_snapshot copies into --rules-dir (default generated/rules): the
+aggregates and per-block files, checked against the same digest, with which tag the directory holds recorded
+(sync_state.py) and what it holds (github.write_record), so the assemble stage names the tag in every URL and checks
+every URL against the files.
 
 The directory is the one the assemble stage always reads. After a pull the sing-box aggregate's `initial_path` entries
 and their seeded copies follow settings.json's `singbox_rule_set_initial_path` (initial_path.py).
 
-The token is `GITHUB_TOKEN` of the environment: pushing the rules needs write access to the repository. A run without
-one, or whose token cannot push, stops before anything else happens.
+The token is `GITHUB_TOKEN` of the environment. Pushing the rules needs write access to the repository, so a run that
+has to sync and finds no token (or one that cannot push) stops there; a run that finds the rules already built needs
+none (a token only lifts the API's rate limit).
 
 Platforms
 ---------
@@ -33,12 +39,12 @@ Config read
 
 Module layout
 -------------
-    repo_sync.py      the sync and the wait
+    repo_sync.py      the sync, the question "was it built?" and the wait
     local_pull.py     the pull, the digest and the record
     task.py           what the repository runs (not run by the app)
     cdn.py            the CDN URL base and the "rules_cdn_ref" setting
     publish.py        git-based tag resolution and the snapshot pull
-    github.py         the token, git and the publish record
+    github.py         the token, git, the build marker and the publish record
 """
 from __future__ import annotations
 
@@ -54,14 +60,14 @@ from .cdn import CDN_BASE_URL_DEFAULT, parse_cdn_base_url
 from .fetch_cache import FETCH_TIMEOUT_SECONDS
 from .github import PUBLISH_TIMEOUT_SECONDS, TOKEN_ENV, PublishError, check_access, clear_record, get_token
 from .local_pull import local_digest, pull_built_snapshot
-from .repo_sync import KIT_DIR, PACKAGE_DIR, sync_repository, wait_for_build
+from .repo_sync import KIT_DIR, PACKAGE_DIR, built_tag, sync_repository, wait_for_build
 from .run_context import StageContext
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Sync the rules to the rules repository, wait for it to build them and pull the result "
-                    "into generated/rules/.")
+        description="Have the rules repository build the rules (syncing them to it if it does not hold them yet) "
+                    "and pull the result into generated/rules/.")
     parser.add_argument("--project-root", type=Path, default=ROOT_DIR)
     parser.add_argument("--rules-file", type=Path, default=None,
                         help="default: <project-root>/rules/rules.toml")
@@ -92,24 +98,32 @@ def run(ctx: StageContext) -> int:
     if not ctx.rules_file.is_file():
         return _fail(ctx, f"rules file not found: {ctx.rules_file}")
     token = get_token()
-    if token is None:
-        return _fail(ctx, f"the rules are built by {owner_repo}, and syncing them needs {TOKEN_ENV} in the "
-                          f"environment: no token was found")
-    try:
-        check_access(owner_repo, token, args.timeout)
-    except PublishError as exc:
-        return _fail(ctx, str(exc))
-
     digest = local_digest(ctx)
-    with phase(Phase.PUBLISH, label=f"SYNC rules ({owner_repo})") as p:
+
+    with phase(Phase.PUBLISH, label=f"BUILD rules ({owner_repo})") as p:
         try:
-            synced = sync_repository(rules_dir=RULES_DIR, settings_path=ctx.settings_path, engine_dir=PACKAGE_DIR,
-                                     kit_dir=KIT_DIR, owner_repo=owner_repo, token=token,
-                                     timeout=PUBLISH_TIMEOUT_SECONDS)
-            tag = wait_for_build(owner_repo, token, digest, synced=synced, timeout=args.timeout)
+            tag = built_tag(owner_repo, digest, token, args.timeout)
         except PublishError as exc:
             return _fail(ctx, str(exc))
-        p.summarize(f"{tag} was built from the current rules" + (" (synced first)" if synced.changed else ""))
+        if tag is not None:
+            log(f"{owner_repo} already built these rules ({tag}) -- nothing to sync", level=Level.SUCCESS,
+                phase=Phase.PUBLISH)
+            p.summarize(f"{tag} was built from the current rules")
+        else:
+            # Not built: the repository gets the rules if it does not hold them yet (a push starts its build), and the
+            # stage waits for the build either way. Pushing needs a token that can write.
+            if token is None:
+                return _fail(ctx, f"the rules were not built by {owner_repo} yet, and syncing them needs "
+                                  f"{TOKEN_ENV} in the environment: no token was found")
+            try:
+                check_access(owner_repo, token, args.timeout)
+                synced = sync_repository(rules_dir=RULES_DIR, settings_path=ctx.settings_path,
+                                         engine_dir=PACKAGE_DIR, kit_dir=KIT_DIR, owner_repo=owner_repo,
+                                         token=token, timeout=PUBLISH_TIMEOUT_SECONDS)
+                tag = wait_for_build(owner_repo, token, digest, synced=synced, timeout=args.timeout)
+            except PublishError as exc:
+                return _fail(ctx, str(exc))
+            p.summarize(f"{tag} was built from the current rules" + (" (synced first)" if synced.changed else ""))
     return pull_built_snapshot(ctx, tag, digest)
 
 

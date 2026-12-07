@@ -42,7 +42,11 @@ checkout of the repository's main branch, committed, pushed and tagged, and the 
 reachability (github.publish_rules). A failed source with no cached copy fails the run: nothing falls back to an older
 snapshot.
 
-The token is `GITHUB_TOKEN` of the environment (the workflow's own).
+Last, the build is recorded on main: `rules.sha256-tag/<rules.sha256>/<tag>.md` (github.record_build). That is what the
+app looks for to know the rules it holds were built, and which tag is the newest built from them.
+
+The token is `GITHUB_TOKEN` of the environment (the workflow maps its `REPO_GITHUB_TOKEN` secret to it: GitHub does not
+allow a secret name to start with GITHUB_).
 
 Config read
 -----------
@@ -77,8 +81,8 @@ from .build import BLACKLIST, process_block
 from .cdn import is_release_tag, parse_cdn_base_url, resolve_cdn_base_url_ref
 from .cli_args import IS_GITHUB_ACTIONS, build_parser
 from .fetch_cache import CACHE_TTL_SECONDS, FetchError, source_needs_sing_box
-from .github import (PUBLISH_TIMEOUT_SECONDS, TOKEN_ENV, PublishError, check_access, check_reachability,
-                     get_token, cdn_prefix, new_release_tag, publish_rules, published_files)
+from .github import (PUBLISH_TIMEOUT_SECONDS, TOKEN_ENV, PublishError, cdn_prefix, check_access, check_reachability,
+                     get_token, new_release_tag, publish_rules, published_files, record_build, run_url_from_env)
 from .publish import cleanup_tmp_dir
 from .route_output import write_route_configs, write_rules_hash
 from .rules_file import parse_rules_file, slugify_filename, split_url_annotation
@@ -245,6 +249,15 @@ def _publish(ctx: RunContext, owner_repo: str, tag: str, token: str) -> bool:
             log(str(exc), level=Level.FATAL, phase=Phase.PUBLISH)
             return False
         check_reachability(published.cdn_base, published.files)
+        # Last: the marker tells the app these rules were built, so it comes once everything it names is published.
+        try:
+            digest = (ctx.rules_dir / "rules.sha256").read_text(encoding="utf-8").strip()
+            record_build(owner_repo=owner_repo, digest=digest, tag=tag, token=token,
+                         timeout=PUBLISH_TIMEOUT_SECONDS, run_url=run_url_from_env())
+        except (PublishError, OSError) as exc:
+            log(f"the rules were published, but their build could not be recorded: {exc}",
+                level=Level.FATAL, phase=Phase.PUBLISH)
+            return False
         p.summarize(f"{len(published.files)} file(s) under tag {tag}"
                     + ("" if changed else " (no changes to the branch)"))
     return True

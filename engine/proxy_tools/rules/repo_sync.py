@@ -17,10 +17,12 @@ workflow that turns them into the published rule-sets (task.py); this module is 
 Everything else in the repository, the published rule-sets above all, is left as the workflow wrote it. A sync that
 changes nothing pushes nothing.
 
-`wait_for_build` is the other half. The push starts the workflow (its `paths` filter lists exactly what the sync
-writes); the rules the workspace holds are built when the newest published tag carries the digest of the workspace's
-inputs (route_output.rules_digest, written into the tag as rules.sha256). The wait polls for that and watches the
-workflow's run, so a build that failed ends the wait at once instead of at its limit.
+`built_tag` and `wait_for_build` are the other half. The push starts the workflow (its `paths` filter lists exactly what
+the sync writes); the rules the workspace holds are built when the repository's main branch has the directory
+`rules.sha256-tag/<digest>/` (github.record_build), `digest` being what route_output.rules_digest makes of the
+workspace's inputs. The `<tag>.md` files in it name the tags built from those rules; the newest is the one to use. The
+wait polls for the directory and watches the workflow's run, so a build that failed ends the wait at once instead of at
+its limit.
 """
 from __future__ import annotations
 
@@ -38,9 +40,9 @@ from typing import Callable
 
 from ..console import log, Level, Phase
 from ..proxy.groups_config import load_special_groups
-from .fetch_cache import FetchError
-from .github import (BRANCH, GIT_EMAIL, GIT_NAME, PUSH_ATTEMPTS, PublishError, git_env, is_push_rejected, run_git)
-from .publish import forget_latest_tag, resolve_latest_tag
+from .cdn import is_release_tag
+from .github import (BRANCH, BUILD_MARKER_DIR, GIT_EMAIL, GIT_NAME, PUSH_ATTEMPTS, PublishError, git_env,
+                     is_push_rejected, run_git)
 
 # The package the repository's engine is a copy of, and the kit shipped beside it (Resources/repo).
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
@@ -191,24 +193,40 @@ def _http_get(url: str, headers: dict, timeout: int) -> tuple[int, str]:
         return exc.code, exc.read().decode("utf-8", "replace")
 
 
-def _headers(token: str, accept: str = "application/vnd.github+json") -> dict:
-    return {"Authorization": f"Bearer {token}", "Accept": accept, "X-GitHub-Api-Version": _API_VERSION,
-            "User-Agent": _USER_AGENT}
+def _headers(token: str | None) -> dict:
+    """The request headers; without a token the call is anonymous (enough to read a public repository)."""
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": _API_VERSION,
+               "User-Agent": _USER_AGENT}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
 
 
-def published_digest(owner_repo: str, tag: str, token: str, timeout: int, *, http: Http = _http_get) -> str | None:
-    """The rules.sha256 the repository published under `tag`, or None when the tag has none (or cannot be read now)."""
-    url = f"{_API}/repos/{owner_repo}/contents/rules.sha256?ref={urllib.parse.quote(tag, safe='')}"
+def built_tag(owner_repo: str, digest: str, token: str | None, timeout: int, *, http: Http = _http_get) -> str | None:
+    """The newest tag the repository built from the rules whose rules.sha256 is `digest`: the newest `<tag>.md` in the
+    directory `rules.sha256-tag/<digest>` of its main branch. None when the directory does not exist, which is to say
+    these rules were never built. Raises PublishError when the repository cannot be asked."""
+    url = (f"{_API}/repos/{owner_repo}/contents/{BUILD_MARKER_DIR}/{urllib.parse.quote(digest, safe='')}"
+           f"?ref={BRANCH}")
     try:
-        status, body = http(url, _headers(token, "application/vnd.github.raw+json"), timeout)
-    except OSError:
+        status, body = http(url, _headers(token), timeout)
+    except OSError as exc:
+        raise PublishError(f"cannot reach GitHub to ask whether {owner_repo} built these rules: {exc}")
+    if status == 404:
         return None
     if status != 200:
-        return None
-    return body.strip() or None
+        raise PublishError(f"GitHub answered {status} when asked whether {owner_repo} built these rules")
+    try:
+        entries = json.loads(body)
+    except ValueError:
+        raise PublishError(f"GitHub's answer about the build of these rules in {owner_repo} cannot be read")
+    names = [str(entry.get("name", "")) for entry in entries if isinstance(entry, dict)] \
+        if isinstance(entries, list) else []
+    tags = sorted(name[:-3] for name in names if name.endswith(".md") and is_release_tag(name[:-3]))
+    return tags[-1] if tags else None
 
 
-def latest_run(owner_repo: str, token: str, timeout: int, *, head_sha: str | None = None,
+def latest_run(owner_repo: str, token: str | None, timeout: int, *, head_sha: str | None = None,
                http: Http = _http_get) -> Run | None:
     """The newest run of the repository's workflow, of the commit `head_sha` when one is given; None when there is
     none (or the API cannot be read now)."""
@@ -228,12 +246,12 @@ def latest_run(owner_repo: str, token: str, timeout: int, *, head_sha: str | Non
 # Wait
 # ---------------------------------------------------------------------------
 
-def wait_for_build(owner_repo: str, token: str, digest: str, *, synced: SyncResult, timeout: int,
+def wait_for_build(owner_repo: str, token: str | None, digest: str, *, synced: SyncResult, timeout: int,
                    wait_seconds: float = BUILD_WAIT_SECONDS, poll_seconds: float = POLL_SECONDS,
                    run_grace: float = RUN_GRACE_SECONDS, http: Http = _http_get,
                    sleep: Callable[[float], None] = time.sleep,
                    clock: Callable[[], float] = time.monotonic) -> str:
-    """The newest published tag once it was built from `digest`, the digest of the workspace's inputs. Raises
+    """The newest tag built from `digest`, the digest of the workspace's inputs, once there is one. Raises
     PublishError when the build failed, never started, or did not finish in `wait_seconds`.
 
     A sync that pushed is judged by the run of the pushed commit; one that pushed nothing by the newest run there is
@@ -241,13 +259,13 @@ def wait_for_build(owner_repo: str, token: str, digest: str, *, synced: SyncResu
     started = clock()
     finished_at: float | None = None
     last_run: Run | None = None
+    last_error: PublishError | None = None
     while True:
-        forget_latest_tag(owner_repo)
         try:
-            tag: str | None = resolve_latest_tag(owner_repo, timeout)
-        except FetchError:
-            tag = None
-        if tag is not None and published_digest(owner_repo, tag, token, timeout, http=http) == digest:
+            tag = built_tag(owner_repo, digest, token, timeout, http=http)
+        except PublishError as exc:     # a failed question is asked again; the last one is told if time runs out
+            tag, last_error = None, exc
+        if tag is not None:
             return tag
 
         run = latest_run(owner_repo, token, timeout, head_sha=synced.commit if synced.changed else None, http=http)
@@ -259,16 +277,16 @@ def wait_for_build(owner_repo: str, token: str, digest: str, *, synced: SyncResu
                                    f"{run.url or owner_repo}")
             finished_at = finished_at if finished_at is not None else elapsed
             if elapsed - finished_at > run_grace:
-                raise PublishError(f"the repository's build finished, but no tag was published for the current "
+                raise PublishError(f"the repository's build finished, but did not record a build of the current "
                                    f"rules: {run.url or owner_repo}")
         elif run is None and elapsed > run_grace:
-            raise PublishError(f"no build is running in {owner_repo} and none published the current rules -- check "
+            raise PublishError(f"no build is running in {owner_repo} and none built the current rules -- check "
                                f"that GitHub Actions is enabled for it and that the workflow {WORKFLOW_FILE} is there")
         if elapsed >= wait_seconds:
             where = f": {last_run.url}" if last_run and last_run.url else ""
-            raise PublishError(f"{owner_repo} did not publish the current rules within {int(wait_seconds // 60)} "
-                               f"minutes{where}")
+            why = f" ({last_error})" if last_error is not None else ""
+            raise PublishError(f"{owner_repo} did not build the current rules within {int(wait_seconds // 60)} "
+                               f"minutes{where}{why}")
         log("waiting for the repository to build the rules"
             + (f" ({run.status})" if run is not None else ""), level=Level.INFO, phase=Phase.PUBLISH)
         sleep(poll_seconds)
-

@@ -6,6 +6,11 @@ regenerates its README.md, commits and pushes, tags the commit with the run's re
 URLs answer. The tag is computed once per run (`new_release_tag`) and every URL that run writes carries it, so a client
 config and the rule-set snapshot it references are identifiable by one string.
 
+Last, the build is recorded on main (`record_build`): `rules.sha256-tag/<rules.sha256>/<tag>.md`. The directory name is
+the digest of the rules the tag was built from, so "were these rules built?" is whether that directory exists, and
+the newest `<tag>.md` in it names the newest tag built from them. The marker comes after the tag is pushed, so a marker
+never names a tag that is not there.
+
 What the repository published is recorded in `publish.json` next to the rules directory (`record_path`). The app's rules
 stage writes it after it pulls a snapshot, and the assemble stage reads it: the record's CDN base is the base its URLs
 get, and its file list is what its URL gate (assemble/verify_urls.py) checks them against. The rules stage removes the
@@ -41,6 +46,10 @@ TOKEN_ENV = "GITHUB_TOKEN"
 RECORD_NAME = "publish.json"
 BRANCH = "main"
 COMMIT_MESSAGE = "chore: rebuild rules"
+MARKER_COMMIT_MESSAGE = "chore: record the build of rules"
+# The directory on main that says which rules were built: one directory per rules.sha256 value, one `<tag>.md` in it
+# per build of those rules (the workflow also runs on a schedule, so there can be several).
+BUILD_MARKER_DIR = "rules.sha256-tag"
 # How long one git step (clone, push) may take: the checkout holds every published file.
 PUBLISH_TIMEOUT_SECONDS = 300
 GIT_NAME = "subnexus-tools"
@@ -362,8 +371,79 @@ def _publish_once(*, rules_dir: Path, rules_file: Path, owner_repo: str, tag: st
         git("tag", tag, step=f"tag {tag}")
         git("push", "--quiet", "origin", tag, step=f"push the tag {tag}")
         log(f"tagged {owner_repo} {tag}", level=Level.SUCCESS, phase=Phase.PUBLISH)
-        files = published_files(repo)
+        files = published_files(rules_dir)
     return Published(release_cdn_base(owner_repo, tag), files), not unchanged
+
+
+# ---------------------------------------------------------------------------
+# Build marker
+# ---------------------------------------------------------------------------
+
+def build_marker_path(digest: str, tag: str) -> str:
+    """Where the repository records that `tag` was built from the rules whose rules.sha256 is `digest`."""
+    return f"{BUILD_MARKER_DIR}/{digest}/{tag}.md"
+
+
+def render_build_marker(digest: str, tag: str, run_url: str = "", now: datetime.datetime | None = None) -> str:
+    """The text of a marker: what was built, when, and by which run."""
+    built = (now or datetime.datetime.now(_TAIPEI)).astimezone(_TAIPEI).strftime("%Y-%m-%d %H:%M:%S")
+    lines = [f"# {tag}", "", f"- rules.sha256: `{digest}`", f"- built: {built} (UTC+8)"]
+    if run_url:
+        lines.append(f"- run: {run_url}")
+    return "\n".join(lines) + "\n"
+
+
+def run_url_from_env(env=None) -> str:
+    """The address of the workflow run this process is part of, or "" outside one."""
+    env = os.environ if env is None else env
+    server, repo, run = (env.get(name, "").strip() for name in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID"))
+    return f"{server}/{repo}/actions/runs/{run}" if server and repo and run else ""
+
+
+def record_build(*, owner_repo: str, digest: str, tag: str, token: str, timeout: int, run_url: str = "",
+                 repo_url: str | None = None, now: datetime.datetime | None = None) -> bool:
+    """Writes the marker of a finished build to the repository's main branch, once the rule-sets and their tag are
+    published: a marker on main therefore always names a tag that exists. Returns whether a commit was pushed (False
+    when the marker was there already). A push the app's sync got in front of is retried from a new checkout."""
+    for attempt in range(1, PUSH_ATTEMPTS + 1):
+        try:
+            return _record_build_once(owner_repo=owner_repo, digest=digest, tag=tag, token=token, timeout=timeout,
+                                      run_url=run_url, repo_url=repo_url, now=now)
+        except PublishError as exc:
+            if attempt == PUSH_ATTEMPTS or not is_push_rejected(exc):
+                raise
+            log(f"the push lost a race ({attempt}/{PUSH_ATTEMPTS}); recording the build again from a new checkout",
+                level=Level.NOTE, phase=Phase.PUBLISH)
+    raise AssertionError("unreachable")
+
+
+def _record_build_once(*, owner_repo: str, digest: str, tag: str, token: str, timeout: int, run_url: str,
+                       repo_url: str | None, now: datetime.datetime | None) -> bool:
+    url = repo_url or f"https://github.com/{owner_repo}.git"
+    env = git_env(token)
+    with tempfile.TemporaryDirectory(prefix="rules-marker-") as scratch:
+        work = Path(scratch)
+        repo = work / "repo"
+
+        def git(*args: str, step: str, cwd: Path = repo):
+            return run_git(list(args), cwd=cwd, env=env, token=token, timeout=timeout, step=step)
+
+        git("clone", "--quiet", "--depth", "1", "--branch", BRANCH, url, str(repo),
+            step=f"clone {owner_repo}", cwd=work)
+        marker = repo / build_marker_path(digest, tag)
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(render_build_marker(digest, tag, run_url, now), encoding="utf-8")
+        git("add", "-A", step="stage the build marker")
+        status = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=repo, env=env).returncode
+        if status not in (0, 1):
+            raise PublishError(f"failed to compare the build marker with {owner_repo} (git exit code {status})")
+        if status == 0:
+            return False
+        git("-c", f"user.name={GIT_NAME}", "-c", f"user.email={GIT_EMAIL}", "commit", "--quiet",
+            "-m", MARKER_COMMIT_MESSAGE, step="commit the build marker")
+        git("push", "--quiet", "origin", f"HEAD:{BRANCH}", step=f"push to {owner_repo}")
+    log(f"recorded the build of {tag} ({BUILD_MARKER_DIR}/{digest[:12]}...)", level=Level.SUCCESS, phase=Phase.PUBLISH)
+    return True
 
 
 # ---------------------------------------------------------------------------
