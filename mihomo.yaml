@@ -1,6 +1,26 @@
 rule-providers:
-  none-cn-ai_process: { <<: *BehaviorCL, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_113106010/mihomo/none-cn-ai_process.yaml }
-  media-sns_process: { <<: *BehaviorCL, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_113106010/mihomo/media-sns_process.yaml }
+  none-cn-ai_process: { <<: *BehaviorCL, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/none-cn-ai_process.yaml }
+  media-sns_process: { <<: *BehaviorCL, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/media-sns_process.yaml }
+  youtube_domain: { <<: *BehaviorDomain, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/youtube_domain.mrs }
+  none-cn-ai_domain: { <<: *BehaviorDomain, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/none-cn-ai_domain.mrs }
+  google_domain: { <<: *BehaviorDomain, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/google_domain.mrs }
+  media-sns_domain: { <<: *BehaviorDomain, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/media-sns_domain.mrs }
+  tiktok_domain: { <<: *BehaviorDomain, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/tiktok_domain.mrs }
+  devcode-tools_domain: { <<: *BehaviorDomain, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/devcode-tools_domain.mrs }
+  global-cdn_domain: { <<: *BehaviorDomain, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/global-cdn_domain.mrs }
+  none-cn-ai_ip: { <<: *BehaviorIP, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/none-cn-ai_ip.mrs }
+  media-sns_ip: { <<: *BehaviorIP, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/media-sns_ip.mrs }
+  global-cdn_ip: { <<: *BehaviorIP, url: https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261207_163502962/mihomo/global-cdn_ip.mrs }
 rules:
   - RULE-SET,none-cn-ai_process,国外AI
   - RULE-SET,media-sns_process,媒体社交
+  - RULE-SET,youtube_domain,媒体社交
+  - RULE-SET,none-cn-ai_domain,国外AI
+  - RULE-SET,google_domain,Google
+  - RULE-SET,media-sns_domain,媒体社交
+  - RULE-SET,tiktok_domain,国际抖音
+  - RULE-SET,devcode-tools_domain,开发依赖
+  - RULE-SET,global-cdn_domain,proxy
+  - RULE-SET,none-cn-ai_ip,国外AI,no-resolve
+  - RULE-SET,media-sns_ip,媒体社交,no-resolve
+  - RULE-SET,global-cdn_ip,proxy,no-resolve
