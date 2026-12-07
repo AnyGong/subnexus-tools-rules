@@ -221,6 +221,11 @@ def ensure_binary(tool: str, *, bin_dir: Path, cache_dir: Path, project_root: Pa
     exe_name = f"{tool}.exe" if os_name == "windows" else tool
     bin_path = bin_dir / exe_name
 
+    if bin_path.is_dir():
+        log(f"{tool}: {bin_path} is a directory, so the executable cannot be installed there — "
+            f"pass --bin-dir with a folder that has no '{exe_name}' entry in it", level=Level.ERROR, phase=Phase.INIT)
+        return None
+
     try:
         release = _github_release(GITHUB_REPOS[tool], cache_dir=cache_dir, project_root=project_root,
                                   ttl_seconds=ttl_seconds, timeout=timeout)

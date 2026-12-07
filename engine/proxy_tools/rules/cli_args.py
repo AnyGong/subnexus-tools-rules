@@ -35,7 +35,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="default: <project-root>/.cache/rules")
     parser.add_argument("--bin-dir", type=Path, default=None,
                         help="where to find/install the sing-box & mihomo binaries "
-                             "(default: current directory)")
+                             "(default: <project-root>/.bin -- not the project root itself, "
+                             "where the published mihomo/ rule-set folder would collide "
+                             "with the mihomo executable)")
     parser.add_argument("--no-auto-bin", action="store_true",
                         help="resolve sing-box & mihomo from PATH instead of "
                              "downloading and verifying them")

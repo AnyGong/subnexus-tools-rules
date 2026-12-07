@@ -9,6 +9,10 @@ from pathlib import Path
 from ..console import Outcome, notify_macos
 from ..paths import CACHE_DIR, RULES_FILE, RULES_OUT_DIR, SETTINGS_CONFIG
 
+# Where the sing-box / mihomo executables are installed, under the project root. Never the root itself: the repository
+# publishes a `mihomo/` folder of rule-sets at its top level, and a `mihomo` executable cannot share that name.
+BIN_DIR_NAME = ".bin"
+
 
 @dataclass(frozen=True)
 class StageContext:
@@ -47,6 +51,6 @@ class RunContext(StageContext):
         return cls(args=base.args, platforms=base.platforms, project_root=base.project_root,
                    rules_file=base.rules_file, rules_dir=base.rules_dir, settings_path=base.settings_path,
                    cache_dir=args.cache_dir or CACHE_DIR,
-                   bin_dir=(args.bin_dir or Path.cwd()).resolve(),
+                   bin_dir=(args.bin_dir or (base.project_root / BIN_DIR_NAME)).resolve(),
                    remote_dir=None if args.no_remote_mirror else (args.remote_dir or (base.rules_dir / "remote")),
                    tmp_dir=base.rules_dir / ".tmp")
