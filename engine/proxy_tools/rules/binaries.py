@@ -3,9 +3,9 @@
 Compiling .srs needs `sing-box`; .mrs needs `mihomo`. ensure_binary() looks
 for both in --bin-dir and, when missing or out of date, downloads the
 latest stable GitHub release for the host OS/arch, verifies it against the
-release's published sha256 sums, extracts it and marks it executable. It is
-best-effort: it logs and returns None rather than raising, so a build never
-fails purely because a release asset moved.
+release's published sha256 sums, extracts it and marks it executable. It logs
+and returns None rather than raising: the caller decides whether a run can go
+on without the tool.
 
 Both the "what's the latest release" lookup and the asset download reuse
 fetch_source()'s cache, so they inherit its TTL and stale-fallback
@@ -61,7 +61,7 @@ _ARCH_ALIASES = {
 
 class BinAcquireError(Exception):
     """A release could not be resolved or parsed. Always caught inside
-    ensure_binary() -- never fatal to the run."""
+    ensure_binary()."""
 
 
 def _host_os() -> str:

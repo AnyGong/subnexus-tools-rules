@@ -122,19 +122,26 @@ def _sync_custom_rules(rules_dir: Path) -> int:
 
 
 def _resolve_tool(tool: str, *, explicit: str | None, needed: bool, skip_reason: str,
-                  ctx: RunContext, env_var: str) -> str:
+                  ctx: RunContext, env_var: str) -> str | None:
     """The sing-box/mihomo executable to use: an explicit --*-bin path wins; a tool no platform needs is skipped;
-    --no-auto-bin resolves it from the environment/PATH; otherwise it is downloaded and verified."""
-    if explicit:
-        return explicit
-    if not needed:
+    --no-auto-bin resolves it from the environment/PATH; otherwise it is downloaded and verified. None when a needed
+    tool cannot be run: a publish replaces the rule-set folders, so a run without its compiler must not publish."""
+    if not needed and not explicit:
         log(skip_reason, level=Level.INFO, phase=Phase.INIT)
         return tool
-    if ctx.args.no_auto_bin:
-        return os.environ.get(env_var, tool)
-    return ensure_binary(tool, bin_dir=ctx.bin_dir, cache_dir=ctx.cache_dir,
-                         project_root=ctx.project_root, ttl_seconds=ctx.args.ttl_seconds,
-                         timeout=ctx.args.timeout) or tool
+    if explicit:
+        found = explicit
+    elif ctx.args.no_auto_bin:
+        found = os.environ.get(env_var, tool)
+    else:
+        found = ensure_binary(tool, bin_dir=ctx.bin_dir, cache_dir=ctx.cache_dir,
+                              project_root=ctx.project_root, ttl_seconds=ctx.args.ttl_seconds,
+                              timeout=ctx.args.timeout)
+    if needed and not (found and shutil.which(found)):
+        log(f"{tool} is needed for {describe(ctx.platforms)} but no runnable executable was found or installed "
+            f"-- stopping before anything is built or published", level=Level.FATAL, phase=Phase.INIT)
+        return None
+    return found or tool
 
 
 def _log_startup(ctx: RunContext, blacklist_patterns: list[str]) -> None:
@@ -298,6 +305,8 @@ def run(ctx: RunContext, owner_repo: str, tag: str, token: str) -> int:
         "mihomo", explicit=args.mihomo_bin, needed=MIHOMO in platforms,
         skip_reason=f"mihomo not needed for {describe(platforms)} (no .mrs output) -- skipping",
         ctx=ctx, env_var="MIHOMO_BIN")
+    if sing_box_bin is None or mihomo_bin is None:
+        return 1
 
     _clean_rules_dir(rules_dir)
     block_results, fatal_error = _process_blocks(ctx, blocks, sing_box_bin, mihomo_bin, blacklist_patterns)
