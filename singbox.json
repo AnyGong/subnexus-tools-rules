@@ -85,79 +85,79 @@
         "type": "remote",
         "tag": "none-cn-ai_process",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/none-cn-ai_process.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/none-cn-ai_process.srs"
       },
       {
         "type": "remote",
         "tag": "media-sns_process",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/media-sns_process.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/media-sns_process.srs"
       },
       {
         "type": "remote",
         "tag": "youtube_domain",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/youtube_domain.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/youtube_domain.srs"
       },
       {
         "type": "remote",
         "tag": "none-cn-ai_domain",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/none-cn-ai_domain.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/none-cn-ai_domain.srs"
       },
       {
         "type": "remote",
         "tag": "google_domain",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/google_domain.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/google_domain.srs"
       },
       {
         "type": "remote",
         "tag": "media-sns_domain",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/media-sns_domain.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/media-sns_domain.srs"
       },
       {
         "type": "remote",
         "tag": "tiktok_domain",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/tiktok_domain.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/tiktok_domain.srs"
       },
       {
         "type": "remote",
         "tag": "devcode-tools_domain",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/devcode-tools_domain.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/devcode-tools_domain.srs"
       },
       {
         "type": "remote",
         "tag": "global-cdn_domain",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/global-cdn_domain.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/global-cdn_domain.srs"
       },
       {
         "type": "remote",
         "tag": "china_ip",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/china_ip.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/china_ip.srs"
       },
       {
         "type": "remote",
         "tag": "none-cn-ai_ip",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/none-cn-ai_ip.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/none-cn-ai_ip.srs"
       },
       {
         "type": "remote",
         "tag": "media-sns_ip",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/media-sns_ip.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/media-sns_ip.srs"
       },
       {
         "type": "remote",
         "tag": "global-cdn_ip",
         "format": "binary",
-        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261209_103814617/singbox/global-cdn_ip.srs"
+        "url": "https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261210_004615281/singbox/global-cdn_ip.srs"
       }
     ]
   }
