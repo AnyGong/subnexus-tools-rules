@@ -32,8 +32,8 @@
     {
       "process_path": [
         "/Applications/Muse.app/Contents/MacOS/Muse",
-        "/Applications/Muse.app/Contents/MacOS/Muse EndoCrashpadHandler",
-        "/Applications/Muse.app/Contents/MacOS/Muse",
+        "/Applications/Muse.app/Contents/MacOS/EndoLockedUseInstaller",
+        "/Applications/Muse.app/Contents/MacOS/EndoLockedUseGuardian",
         "/Applications/Muse.app/Contents/MacOS/Muse EndoCrashpadHandler",
         "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
         "/Applications/ChatGPT.app/Contents/Resources/codex",
