@@ -16,9 +16,10 @@ Reads rules.toml, fetches every source it lists, merges each block's rules, and 
 by rule type and by client format. A block's rules are divided into up to three rule-sets by what they match on --
 `<n>_process`, `<n>_domain` and `<n>_ip` (see rule_types.py) -- since downstream tooling routes the kinds differently:
 
-    generated/rules/singbox/<tag>.srs   sing-box compiled binaries
+    generated/rules/singbox/<tag>.srs   sing-box compiled binaries, each with the <tag>.json it was compiled from
     generated/rules/surge/<tag>.conf    Surge classical directive files
-    generated/rules/mihomo/<tag>.mrs    mihomo compiled rule-providers (domain and ip only)
+    generated/rules/mihomo/<tag>.mrs    mihomo compiled rule-providers (domain and ip only), each with the <tag>.yaml
+                                        payload it was converted from
     generated/rules/source/<tag>.json   canonical documents, pre-compile
     generated/rules/remote/**           raw per-source byte mirror
     generated/rules/custom/**           verbatim mirror of rules/custom/, published flat like singbox/surge/mihomo
@@ -82,7 +83,8 @@ from .cdn import is_release_tag, parse_cdn_base_url, resolve_cdn_base_url_ref
 from .cli_args import IS_GITHUB_ACTIONS, build_parser
 from .fetch_cache import CACHE_TTL_SECONDS, FetchError, source_needs_sing_box
 from .github import (PUBLISH_TIMEOUT_SECONDS, TOKEN_ENV, PublishError, cdn_prefix, check_access, check_reachability,
-                     get_token, new_release_tag, publish_rules, published_files, record_build, run_url_from_env)
+                     get_token, missing_twins, new_release_tag, publish_rules, published_files, record_build,
+                     run_url_from_env)
 from .publish import cleanup_tmp_dir
 from .route_output import write_route_configs, write_rules_hash
 from .rules_file import parse_rules_file, slugify_filename, split_url_annotation
@@ -226,6 +228,11 @@ def _verify_before_publish(ctx: RunContext) -> bool:
     base = resolve_cdn_base_url_ref(ctx.args.cdn_base_url, ctx.settings_path, ctx.args.timeout)
     manifest = published_files(rules_dir)
     problems: list[str] = []
+    lacking = missing_twins(manifest)
+    if lacking:
+        shown = ", ".join(lacking[:3]) + (", ..." if len(lacking) > 3 else "")
+        problems.append(f"{len(lacking)} compressed rule file(s) have no uncompressed file of the same name beside "
+                        f"them ({shown}).")
     for filename, platform, urls_of in _AGGREGATE_URLS:
         path = rules_dir / filename
         if platform not in ctx.platforms or not path.is_file():

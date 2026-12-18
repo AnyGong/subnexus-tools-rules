@@ -22,9 +22,10 @@ from pathlib import Path
 from ..console import log, phase, Level, Phase
 from ..file_io import atomic_write_text
 from ..platforms import MIHOMO, PLATFORMS, SINGBOX, SURGE
-from .formats import (canonical_dump, compile_to_mrs, compile_to_srs,
-                      convert_ruleset_to_conf, convert_ruleset_to_yaml)
-from .rule_types import (PLATFORM_RULE_TYPES, PROCESS, RULE_TYPES, RuleSet,
+from .formats import (CONF_FIELD_TO_PREFIX, SURGE_FIELD_TO_PREFIX, canonical_dump, compile_to_mrs,
+                      compile_to_srs, convert_ruleset_to_conf, convert_ruleset_to_yaml,
+                      count_unwritable)
+from .rule_types import (ONE_RULE_PER_FIELD, PLATFORM_RULE_TYPES, PROCESS, RULE_TYPES, RuleSet,
                          TYPE_FIELDS, rule_set_tag)
 from .fetch_cache import (DEFAULT_FETCH_CONCURRENCY, MERGE_FIELDS, FetchError, fetch_source,
                           parse_source, write_remote_copy)
@@ -39,16 +40,32 @@ BLACKLIST = [
 
 
 # Every mergeable field must belong to exactly one rule type, or split_by_type()
-# would silently drop it.
+# would silently drop it, and every client writer must know it (formats.py), or
+# a source's directive for it would be skipped on read. The three lists only
+# agree with each other: whether they cover what sing-box accepts is for the
+# person adding a field to check (sing-box's headless rule documentation).
 _typed_fields = [f for fields in TYPE_FIELDS.values() for f in fields]
 if sorted(_typed_fields) != sorted(MERGE_FIELDS):
     raise RuntimeError(f"rule_types.TYPE_FIELDS {sorted(_typed_fields)} must cover "
+                       f"fetch_cache.MERGE_FIELDS {sorted(MERGE_FIELDS)} exactly")
+if sorted(CONF_FIELD_TO_PREFIX) != sorted(MERGE_FIELDS):
+    raise RuntimeError(f"formats.CONF_FIELD_TO_PREFIX {sorted(CONF_FIELD_TO_PREFIX)} must cover "
                        f"fetch_cache.MERGE_FIELDS {sorted(MERGE_FIELDS)} exactly")
 
 
 # ---------------------------------------------------------------------------
 # Merge + split (by rule type: process / domain / ip)
 # ---------------------------------------------------------------------------
+
+def _values(raw) -> list:
+    """A rule field's values as a list. sing-box lets a field with a single
+    value be written as the bare value (`"process_path": "/usr/bin/curl"`),
+    and `sing-box rule-set decompile` writes it that way; iterating the
+    string would merge its characters."""
+    if raw is None or raw == "" or raw == [] or isinstance(raw, dict):
+        return []
+    return list(raw) if isinstance(raw, (list, tuple)) else [raw]
+
 
 def merge_docs(docs: list) -> dict:
     """Merge every rule field across a list of sing-box docs into one
@@ -61,7 +78,7 @@ def merge_docs(docs: list) -> dict:
             if not isinstance(rule, dict):
                 continue
             for field in MERGE_FIELDS:
-                for value in rule.get(field) or []:
+                for value in _values(rule.get(field)):
                     if value not in seen[field]:
                         seen[field].add(value)
                         merged[field].append(value)
@@ -74,16 +91,21 @@ def split_by_type(merged: dict) -> dict:
     RULE_TYPES order: {"process": doc, "domain": doc, "ip": doc}, minus the
     kinds the block has nothing for.
 
-    Each document is `{"version": 1, "rules": [{field: [...], ...}]}` with
-    that type's fields (rule_types.TYPE_FIELDS) in a single rule object. A
-    process rule therefore never shares a rule object with a domain one --
-    which sing-box would AND together rather than OR -- because they are
-    never in the same rule-set at all."""
+    Each document is `{"version": 1, "rules": [...]}` with that type's
+    fields (rule_types.TYPE_FIELDS). A process rule never shares a rule
+    object with a domain one -- which sing-box would AND together rather
+    than OR -- because they are never in the same rule-set at all. The
+    fields of a kind in rule_types.ONE_RULE_PER_FIELD (process) get a rule
+    object each, because they are alternatives and sing-box ANDs the fields
+    of one object: a process would have to match its name, its path and its
+    path regex all at once."""
     docs = {}
     for rule_type in RULE_TYPES:
         fields = {field: merged[field] for field in TYPE_FIELDS[rule_type] if merged.get(field)}
-        if fields:
-            docs[rule_type] = {"version": 1, "rules": [fields]}
+        if not fields:
+            continue
+        rules = [{field: values} for field, values in fields.items()] if rule_type in ONE_RULE_PER_FIELD else [fields]
+        docs[rule_type] = {"version": 1, "rules": rules}
     return docs
 
 
@@ -124,10 +146,27 @@ def apply_blacklist(merged: dict, blacklist_patterns: list):
 # Per-block output
 # ---------------------------------------------------------------------------
 
+def skipped_summary(stats: dict, limit: int = 3) -> str:
+    """The first `limit` skipped items of a source (parse_source() stats) for
+    its warning: field names for a .json/.srs source, directive lines for a
+    .conf/.yaml one, each cut to 60 characters, then `...` when there are more."""
+    items = [item if len(item) <= 60 else item[:57] + "..." for item in map(str, stats["skipped_lines"][:limit])]
+    return ", ".join(items) + (", ..." if len(stats["skipped_lines"]) > limit else "")
+
+
+def _note_unwritable(doc: dict, prefixes: dict, path: Path) -> None:
+    """Say which values of `doc` the file at `path` could not carry
+    (formats.count_unwritable)."""
+    left_out = count_unwritable(doc, prefixes)
+    if left_out:
+        log(f"{path.parent.name}/{path.name}: {left_out} value(s) left out -- no rule of this client "
+            f"carries them (still present in the other clients' files)", level=Level.NOTE, phase=Phase.WRITE, indent=1)
+
+
 def _rule_count(doc: dict) -> int:
     """Total rule values across EVERY object in doc["rules"], not just the
-    first -- split_main_and_ip() can emit two, so counting only rules[0]
-    would undercount any block with process_name entries."""
+    first -- split_by_type() writes one object per process field, so counting
+    only rules[0] would undercount any block with process_path entries."""
     rules = doc.get("rules") or [{}]
     return sum(len(v) for rule in rules if isinstance(rule, dict) for v in rule.values())
 
@@ -149,10 +188,15 @@ def write_outputs(slug: str, rule_type: str, doc: dict, *, rules_dir: Path,
 
     plus `source/<tag>.json` whatever the platforms. That JSON is the
     canonical form every client file derives from. It's kept rather than
-    deleted, both so the publish step ships it alongside the others with no
-    extra wiring and because it doubles as the input compile_to_srs()
-    needs. rules_dir's own root stays clear for the aggregates, so this
-    per-tag JSON lives in source/.
+    deleted, so the publish step ships it alongside the others with no
+    extra wiring. rules_dir's own root stays clear for the aggregates, so
+    this per-tag JSON lives in source/.
+
+    A compressed file never stands alone: `singbox/<tag>.srs` has
+    `singbox/<tag>.json` (the document sing-box compiled it from) beside
+    it, and `mihomo/<tag>.mrs` has `mihomo/<tag>.yaml` (the payload mihomo
+    converted it from, written by compile_to_mrs()). When a compile fails
+    neither file of the pair is left.
 
     A binary is only invoked for the platform that needs it, so a run that
     leaves singbox or mihomo out of `platforms` never touches that binary.
@@ -171,6 +215,7 @@ def write_outputs(slug: str, rule_type: str, doc: dict, *, rules_dir: Path,
         conf_path = surge_dir / f"{tag}.conf"
         atomic_write_text(conf_path, convert_ruleset_to_conf(doc))
         log(f"wrote surge/{conf_path.name} ({count} rule value(s))", level=Level.SUCCESS, phase=Phase.WRITE, indent=1)
+        _note_unwritable(doc, SURGE_FIELD_TO_PREFIX, conf_path)
 
     atomic_write_text(json_path, canonical_dump(doc))
     log(f"wrote source/{json_path.name}", level=Level.SUCCESS, phase=Phase.WRITE, indent=1)
@@ -179,10 +224,14 @@ def write_outputs(slug: str, rule_type: str, doc: dict, *, rules_dir: Path,
         singbox_dir = rules_dir / "singbox"
         singbox_dir.mkdir(parents=True, exist_ok=True)
         srs_path = singbox_dir / f"{tag}.srs"
-        ok, msg = compile_to_srs(sing_box_bin, json_path, srs_path)
+        twin_path = srs_path.with_suffix(".json")
+        atomic_write_text(twin_path, canonical_dump(doc))
+        ok, msg = compile_to_srs(sing_box_bin, twin_path, srs_path)
         if ok:
-            log(f"wrote singbox/{srs_path.name}", level=Level.SUCCESS, phase=Phase.WRITE, indent=1)
+            log(f"wrote singbox/{srs_path.name} (and {twin_path.name})", level=Level.SUCCESS, phase=Phase.WRITE, indent=1)
         else:
+            twin_path.unlink(missing_ok=True)
+            srs_path.unlink(missing_ok=True)
             log(f"could not compile singbox/{srs_path.name}: {msg}", level=Level.WARNING, phase=Phase.WRITE, indent=1)
 
     if MIHOMO in platforms:
@@ -198,6 +247,7 @@ def write_outputs(slug: str, rule_type: str, doc: dict, *, rules_dir: Path,
             yaml_path = mihomo_dir / f"{tag}.yaml"
             atomic_write_text(yaml_path, convert_ruleset_to_yaml(doc))
             log(f"wrote mihomo/{yaml_path.name}", level=Level.SUCCESS, phase=Phase.WRITE, indent=1)
+            _note_unwritable(doc, CONF_FIELD_TO_PREFIX, yaml_path)
         else:
             mihomo_dir = rules_dir / "mihomo"
             mihomo_dir.mkdir(parents=True, exist_ok=True)
@@ -208,7 +258,8 @@ def write_outputs(slug: str, rule_type: str, doc: dict, *, rules_dir: Path,
                 log(f"could not compile mihomo/{mrs_path.name}: {'; '.join(failures)}",
                     level=Level.WARNING, phase=Phase.WRITE, indent=1)
             else:
-                log(f"wrote mihomo/{mrs_path.name}", level=Level.SUCCESS, phase=Phase.WRITE, indent=1)
+                log(f"wrote mihomo/{mrs_path.name} (and {mrs_path.with_suffix('.yaml').name})",
+                    level=Level.SUCCESS, phase=Phase.WRITE, indent=1)
     return tag
 
 
@@ -261,7 +312,8 @@ def process_block(block: RuleGroup, *, project_root: Path, rules_dir: Path, cach
             progress["done"] += 1
             if stats and stats["skipped_count"]:
                 log(f"[{progress['done']}/{total}] {label}: {stats['skipped_count']} item(s) skipped "
-                    f"(unsupported directive/field)", level=Level.WARNING, phase=Phase.FETCH, indent=1)
+                    f"(unsupported directive/field: {skipped_summary(stats)})",
+                    level=Level.WARNING, phase=Phase.FETCH, indent=1)
             log(f"[{progress['done']}/{total}] fetched {label}", level=Level.INFO, phase=Phase.FETCH, indent=1)
         return doc
 

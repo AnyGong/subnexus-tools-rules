@@ -26,6 +26,11 @@ Environment variables:
   NO_COLOR        if set, disables ANSI color entirely.
   FORCE_COLOR     if set, enables ANSI color even when stderr isn't a TTY.
   GITHUB_ACTIONS  set by GitHub Actions; also enables color.
+  LOG_STYLE       "compact" for a host that shows the lines in a pane of its
+                  own (the app's output pane): one mark in a two-column
+                  gutter instead of the emoji and level word, no function
+                  name, no phase on a line inside its phase, no phase
+                  banner, and no color. Anything else keeps the format above.
 """
 from __future__ import annotations
 
@@ -158,6 +163,29 @@ def capture_logs():
         _CAPTURE = previous
 
 
+def _compact():
+    return os.environ.get("LOG_STYLE", "").strip().lower() == "compact"
+
+
+# The compact style's gutter: two columns, a mark for what matters and blanks for the rest, so the text of every line
+# starts in the same column and a mark stands out at a glance. The marks are the ones a host's pane colours.
+_COMPACT_MARKS = {
+    Level.DEBUG: "· ",
+    Level.INFO: "  ", Level.NOTE: "  ", Level.STEP: "  ",
+    Level.SUCCESS: "✓ ",
+    Level.WARNING: "⚠ ",
+    Level.ERROR: "✗ ", Level.FATAL: "✗ ",
+}
+
+
+def _compact_line(msg, level, phase, indent):
+    """One line in the compact style. A warning or an error names its phase (it says where the trouble is); every other
+    line is inside its phase's stretch and does not. A message of several lines keeps the gutter on each."""
+    body = str(msg).replace("\n", "\n" + "  " + "  " * indent)
+    where = f"[{phase.label}] " if phase is not None and _LEVEL_SEVERITY[level] >= _LEVEL_SEVERITY[Level.WARNING] else ""
+    return f"{_COMPACT_MARKS[level]}{'  ' * indent}{where}{body}\n"
+
+
 def log(msg, *, level=Level.INFO, phase=None, func=None, indent=0):
     if _CAPTURE is not None:
         _CAPTURE.append((level, str(msg)))
@@ -166,6 +194,10 @@ def log(msg, *, level=Level.INFO, phase=None, func=None, indent=0):
         return
 
     active_phase = phase if phase is not None else _CURRENT_PHASE
+    if _compact():
+        with _LOG_LOCK:
+            sys.stderr.write(_compact_line(msg, level, active_phase, indent))
+        return
     if func is None:
         try:
             func = sys._getframe(1).f_code.co_name
@@ -214,7 +246,8 @@ class _PhaseCtx:
         global _CURRENT_PHASE
         self._prev = _CURRENT_PHASE
         _CURRENT_PHASE = self.p
-        if self.banner:
+        # The compact style has no banner: the host marks where a stage begins, and the done line says which phase ended.
+        if self.banner and not _compact():
             log(f"{'─' * 3} {self.label} {'─' * max(3, 36 - len(self.label))}",
                 level=Level.STEP, phase=self.p, func="")
         return self

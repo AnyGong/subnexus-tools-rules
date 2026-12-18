@@ -40,7 +40,10 @@ from .formats import convert_conf_to_ruleset, convert_yaml_to_ruleset
 
 CACHE_TTL_SECONDS = 3600
 FETCH_TIMEOUT_SECONDS = 20
-MERGE_FIELDS = ("domain", "domain_suffix", "domain_keyword", "ip_cidr", "process_name")
+# The sing-box headless rule fields a rule-set keeps; any other field of a source is reported as skipped and dropped
+# (_json_ruleset_stats). Each field belongs to exactly one rule kind (rule_types.TYPE_FIELDS).
+MERGE_FIELDS = ("domain", "domain_suffix", "domain_keyword", "ip_cidr",
+                "process_name", "process_path", "process_path_regex")
 
 
 # ---------------------------------------------------------------------------

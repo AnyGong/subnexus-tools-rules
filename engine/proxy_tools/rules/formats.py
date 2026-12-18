@@ -43,16 +43,31 @@ CONF_TYPE_MAP = {
     "IP-CIDR6": "ip_cidr",
     "IP6-CIDR": "ip_cidr",
     "PROCESS-NAME": "process_name",
+    "PROCESS-PATH": "process_path",
+    "PROCESS-PATH-REGEX": "process_path_regex",
 }
 
-# Reverse of CONF_TYPE_MAP, for re-serialising back out.
+# Reverse of CONF_TYPE_MAP, for re-serialising back out: the mihomo/Clash
+# names, which carry every field of a rule-set document.
 CONF_FIELD_TO_PREFIX = {
     "domain": "DOMAIN",
     "domain_suffix": "DOMAIN-SUFFIX",
     "domain_keyword": "DOMAIN-KEYWORD",
     "ip_cidr": "IP-CIDR",
     "process_name": "PROCESS-NAME",
+    "process_path": "PROCESS-PATH",
+    "process_path_regex": "PROCESS-PATH-REGEX",
 }
+
+# Surge's names. Its PROCESS-NAME takes a full path when the value starts
+# with `/` (Surge manual, Process Rules), so process_path is written as that;
+# it has no regular-expression process rule, so process_path_regex has no
+# prefix (None) and is left out.
+SURGE_FIELD_TO_PREFIX = {**CONF_FIELD_TO_PREFIX, "process_path": "PROCESS-NAME", "process_path_regex": None}
+
+# Fields whose value is a regular expression, which may itself hold a comma
+# that a classical `TYPE,value` line cannot carry.
+REGEX_FIELDS = ("process_path_regex",)
 
 
 def convert_conf_to_ruleset(text: str):
@@ -60,7 +75,7 @@ def convert_conf_to_ruleset(text: str):
     Comments (#, //, ;) and blank lines are ignored. Returns (doc, stats);
     stats records per-field counts and every unmapped line, so nothing is
     dropped without a trace."""
-    fields = {"domain": [], "domain_suffix": [], "domain_keyword": [], "ip_cidr": [], "process_name": []}
+    fields = {field: [] for field in CONF_FIELD_TO_PREFIX}
     skipped_lines = []
 
     for raw_line in text.splitlines():
@@ -71,6 +86,8 @@ def convert_conf_to_ruleset(text: str):
         rule_type = parts[0].upper() if parts else ""
         value = parts[1] if len(parts) > 1 else ""
         field = CONF_TYPE_MAP.get(rule_type)
+        if field in REGEX_FIELDS:
+            value = line.partition(",")[2].strip()  # a regex may hold commas: take the rest of the line
         if field is None or not value:
             skipped_lines.append(line)
             continue
@@ -98,15 +115,28 @@ def is_ipv6_cidr(value: str) -> bool:
         return False
 
 
-def iter_serialised_rule_lines(doc: dict):
-    """Yield (directive_prefix, value) for every rule field in a document.
-    `ip_cidr` picks its prefix per value; everything else uses
-    CONF_FIELD_TO_PREFIX. Unknown fields are skipped."""
+def is_writable(field: str, value, prefixes: dict) -> bool:
+    """False when a classical `TYPE,value` line of this client cannot carry
+    the value: the client has no rule for the field (prefix None), or a
+    regular expression holds a comma, which would cut the value short."""
+    if prefixes.get(field) is None:
+        return False
+    return not (field in REGEX_FIELDS and "," in str(value))
+
+
+def iter_serialised_rule_lines(doc: dict, prefixes: dict = CONF_FIELD_TO_PREFIX):
+    """Yield (directive_prefix, value) for every rule field in a document
+    that `prefixes` (CONF_FIELD_TO_PREFIX or SURGE_FIELD_TO_PREFIX) can
+    write. `ip_cidr` picks its prefix per value; everything else uses its
+    table's prefix. Unknown fields, and values is_writable() refuses, are
+    skipped; count_unwritable() says how many."""
     for rule in doc.get("rules", []):
         if not isinstance(rule, dict):
             continue
-        for field, default_prefix in CONF_FIELD_TO_PREFIX.items():
+        for field, default_prefix in prefixes.items():
             for value in rule.get(field, []):
+                if not is_writable(field, value, prefixes):
+                    continue
                 if field == "ip_cidr":
                     prefix = "IP-CIDR6" if is_ipv6_cidr(str(value)) else "IP-CIDR"
                 else:
@@ -114,9 +144,18 @@ def iter_serialised_rule_lines(doc: dict):
                 yield prefix, value
 
 
+def count_unwritable(doc: dict, prefixes: dict = CONF_FIELD_TO_PREFIX) -> int:
+    """How many values of the document's known fields iter_serialised_rule_lines()
+    leaves out for `prefixes`, so the caller can say so."""
+    return sum(1 for rule in doc.get("rules", []) if isinstance(rule, dict)
+               for field in prefixes for value in rule.get(field, [])
+               if not is_writable(field, value, prefixes))
+
+
 def convert_ruleset_to_conf(doc: dict) -> str:
-    """Serialise a sing-box rule-set document into a .conf rule list."""
-    lines = [f"{prefix},{value}" for prefix, value in iter_serialised_rule_lines(doc)]
+    """Serialise a sing-box rule-set document into a Surge .conf rule list
+    (SURGE_FIELD_TO_PREFIX)."""
+    lines = [f"{prefix},{value}" for prefix, value in iter_serialised_rule_lines(doc, SURGE_FIELD_TO_PREFIX)]
     return "\n".join(lines) + ("\n" if lines else "")
 
 
@@ -128,7 +167,7 @@ def convert_ruleset_to_yaml(doc: dict) -> str:
     _run_mihomo_convert() writes and parse_yaml_payload()/
     yaml_payload_line_to_rule() read back.
 
-    Used for a kind .mrs can't represent (process_name): unlike .mrs,
+    Used for a kind .mrs can't represent (process rules): unlike .mrs,
     which is compiled from this canonical JSON via compile_to_mrs(), this
     .yaml *is* the mihomo rule-set file itself -- mihomo reads classical
     payloads directly, no compile step.
@@ -209,7 +248,7 @@ def yaml_payload_line_to_rule(line: str):
 def convert_yaml_to_ruleset(text: str):
     """Convert a mihomo rule-provider payload into a sing-box rule-set
     document. Returns (doc, stats), same shape as convert_conf_to_ruleset."""
-    fields = {"domain": [], "domain_suffix": [], "domain_keyword": [], "ip_cidr": [], "process_name": []}
+    fields = {field: [] for field in CONF_FIELD_TO_PREFIX}
     skipped_lines = []
 
     for line in parse_yaml_payload(text):
@@ -268,9 +307,10 @@ def doc_to_mihomo_variants(doc: dict) -> dict:
       'domain'  domain / domain_suffix, as '+.example.com' or 'example.com'
       'ipcidr'  ip_cidr, as plain CIDR notation
 
-    domain_keyword / process_name have no equivalent in either and are
-    reported back as dropped counts for the caller to log. They survive in
-    the .srs output, where sing-box's classical behavior handles them.
+    domain_keyword and the process fields (process_name, process_path,
+    process_path_regex) have no equivalent in either and are reported back
+    as dropped counts for the caller to log. They survive in the .srs
+    output, where sing-box's classical behavior handles them.
 
     Returns {"domain", "ipcidr", "dropped_keyword", "dropped_process"}.
     """
@@ -287,7 +327,8 @@ def doc_to_mihomo_variants(doc: dict) -> dict:
         for value in rule.get("ip_cidr", []):
             ipcidr_lines.append(value)
         dropped_keyword += len(rule.get("domain_keyword") or [])
-        dropped_process += len(rule.get("process_name") or [])
+        dropped_process += sum(len(rule.get(field) or []) for field in
+                               ("process_name", "process_path", "process_path_regex"))
 
     return {
         "domain": domain_lines,
@@ -306,42 +347,51 @@ def _variant_path(path: Path, variant: str) -> Path:
 
 
 def _run_mihomo_convert(mihomo_bin: str, behavior: str, payload_lines: list, out_path: Path):
-    """Run `mihomo convert-ruleset <behavior> yaml <tmp> <out>` for one
+    """Run `mihomo convert-ruleset <behavior> yaml <payload> <out>` for one
     already-selected 'domain' or 'ipcidr' payload -- never 'classical',
-    see doc_to_mihomo_variants(). Returns (ok, message)."""
+    see doc_to_mihomo_variants(). The payload is written beside `out_path`
+    under the same name (`<stem>.yaml`) and stays there as the file the
+    .mrs was made from; a conversion that fails leaves neither file.
+    Returns (ok, message)."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_yaml_path = out_path.with_suffix(".mihomo_payload.tmp.yaml")
-    try:
-        with open(tmp_yaml_path, "w", encoding="utf-8") as f:
-            f.write("payload:\n")
-            for line in payload_lines:
-                escaped = line.replace("'", "''")
-                f.write(f"  - '{escaped}'\n")
+    payload_path = out_path.with_suffix(".yaml")
+    with open(payload_path, "w", encoding="utf-8") as f:
+        f.write("payload:\n")
+        for line in payload_lines:
+            escaped = line.replace("'", "''")
+            f.write(f"  - '{escaped}'\n")
 
+    converted = False
+    try:
         try:
             result = subprocess.run(
-                [mihomo_bin, "convert-ruleset", behavior, "yaml", str(tmp_yaml_path), str(out_path)],
+                [mihomo_bin, "convert-ruleset", behavior, "yaml", str(payload_path), str(out_path)],
                 capture_output=True, text=True, timeout=60,
             )
         except FileNotFoundError:
             return False, f"'{mihomo_bin}' was not found or cannot be run"
         except subprocess.TimeoutExpired:
             return False, "compile timed out after 60s"
+        converted = result.returncode == 0
     finally:
-        tmp_yaml_path.unlink(missing_ok=True)
+        if not converted:
+            payload_path.unlink(missing_ok=True)
+            out_path.unlink(missing_ok=True)
 
-    if result.returncode != 0:
+    if not converted:
         return False, (result.stderr or result.stdout or "unknown compile error").strip()
     return True, f"ok (behavior={behavior})"
 
 
 def compile_to_mrs(mihomo_bin: str, json_path: Path, mrs_path: Path, doc: dict = None) -> list:
-    """Compile a sing-box rule-set JSON file into one or two .mrs files.
+    """Compile a sing-box rule-set JSON file into one or two .mrs files,
+    each with the payload it was converted from beside it under the same
+    name (`<stem>.yaml`, see _run_mihomo_convert()).
 
     A rule-set with only domain entries (or only ip_cidr ones) compiles
     straight to mrs_path. A mixed one splits into '<stem>_domain.mrs' and
-    '<stem>_ipcidr.mrs' -- see doc_to_mihomo_variants(). domain_keyword /
-    process_name entries are dropped, noted in the message.
+    '<stem>_ipcidr.mrs' -- see doc_to_mihomo_variants(). domain_keyword and
+    process entries are dropped, noted in the message.
 
     Pass `doc` to reuse an already-parsed document instead of re-reading
     json_path.
@@ -361,7 +411,7 @@ def compile_to_mrs(mihomo_bin: str, json_path: Path, mrs_path: Path, doc: dict =
     dropped_note = ""
     dropped_total = variants["dropped_keyword"] + variants["dropped_process"]
     if dropped_total:
-        dropped_note = (f" (dropped {dropped_total} domain_keyword/process_name "
+        dropped_note = (f" (dropped {dropped_total} domain_keyword/process "
                         f"entr{'y' if dropped_total == 1 else 'ies'} — unsupported by "
                         f".mrs domain/ipcidr formats; still present in .srs)")
 
@@ -387,10 +437,10 @@ def compile_to_mrs(mihomo_bin: str, json_path: Path, mrs_path: Path, doc: dict =
             {"variant": "ipcidr", "ok": ok_i, "msg": msg_i, "out_path": ipcidr_path},
         ]
 
-    # Only keyword/process_name entries left, or nothing at all.
+    # Only keyword/process entries left, or nothing at all.
     msg = "rule-set is empty after cleanup — nothing to compile into .mrs"
     if dropped_total:
-        msg = (f"rule-set contains only domain_keyword/process_name entries "
+        msg = (f"rule-set contains only domain_keyword/process entries "
                f"({dropped_total}) — unsupported by mihomo's mrs domain/ipcidr "
                f"behaviors; skipping .mrs (still covered by .srs)")
     return [{"variant": "", "ok": False, "msg": msg, "out_path": mrs_path}]

@@ -71,6 +71,10 @@ _MANIFEST_SKIPPED = ("source", "remote", ".git")
 # are published but not checked.
 _REACHABLE = re.compile(r"^(surge|singbox)/.+\.(conf|srs)$|^mihomo/.+\.(mrs|yaml)$|^custom/.+\.json$")
 
+# A compressed rule file never stands alone: the file it was made from stays beside it under the same name. Per
+# platform directory, the compressed suffix and the suffix of that file (build.write_outputs, formats.compile_to_mrs).
+_UNCOMPRESSED_TWINS = {"singbox": (".srs", ".json"), "mihomo": (".mrs", ".yaml")}
+
 _TAIPEI = datetime.timezone(datetime.timedelta(hours=8))
 _AUTH_USER = "x-access-token"
 
@@ -171,6 +175,22 @@ def read_record(rules_dir: Path) -> Published | None:
         log(f"{path} is malformed; ignoring it", level=Level.WARNING, phase=Phase.PUBLISH)
         return None
     return Published(base, tuple(files))
+
+
+def uncompressed_twin(name: str) -> str | None:
+    """The file that must sit beside the published file `name` (a path under the rules root, `/`-separated): the
+    uncompressed file of the same name for a .srs under singbox/ or a .mrs under mihomo/, None for any other file."""
+    directory, _, base = name.partition("/")
+    compressed, plain = _UNCOMPRESSED_TWINS.get(directory, ("", ""))
+    if compressed and "/" not in base and base.endswith(compressed):
+        return f"{directory}/{base[:-len(compressed)]}{plain}"
+    return None
+
+
+def missing_twins(files: tuple[str, ...]) -> list[str]:
+    """The compressed files among `files` whose uncompressed twin is not among them."""
+    present = set(files)
+    return sorted(name for name in files if uncompressed_twin(name) not in present | {None})
 
 
 def published_files(root: Path) -> tuple[str, ...]:
@@ -465,7 +485,8 @@ def check_reachability(cdn_base: str, files: tuple[str, ...], *, attempts: int =
     """Best effort, never a gate: the push already confirmed each file exists, so a CDN that has not picked one up
     yet is a network condition outside this build's control. Returns the files still unreachable, each logged as a
     warning."""
-    wanted = [f for f in files if _REACHABLE.match(f)]
+    twins = {uncompressed_twin(f) for f in files}    # published beside the compressed files, never named by a URL
+    wanted = [f for f in files if _REACHABLE.match(f) and f not in twins]
     if not wanted:
         log("no published surge/, singbox/, mihomo/ or custom/ files to check", level=Level.WARNING, phase=Phase.PUBLISH)
         return []
