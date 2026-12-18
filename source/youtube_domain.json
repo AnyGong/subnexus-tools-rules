@@ -3,20 +3,7 @@
   "rules": [
     {
       "domain": [
-        "y",
-        "t",
-        "3",
-        ".",
-        "g",
-        "o",
-        "l",
-        "e",
-        "u",
-        "s",
-        "r",
-        "c",
-        "n",
-        "m"
+        "yt3.googleusercontent.com"
       ],
       "domain_suffix": [
         "youtube",

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "process_name": [
+        "UURemote",
+        "nUURemoteDaemon",
+        "nUURemoteService",
+        "WeChat",
+        "WeChatHelper",
+        "WeChatAppEx",
+        "WeChatAppEx Helper",
+        "微信 Helper",
+        "QQ",
+        "QQ Helper",
+        "QQMini",
+        "QQGuild",
+        "QQDoc",
+        "Desktop Pet",
+        "Doubao",
+        "Doubao Browser",
+        "Doubao Browser Helper",
+        "Thunder",
+        "Quark"
+      ]
+    }
+  ]
+}
