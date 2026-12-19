@@ -10,17 +10,17 @@ Built by the repository's workflow. Last rebuilt: 2026-12-19 12:17 (UTC+8).
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/lan_domain.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/lan_domain.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/lan_domain.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/lan_domain.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/lan_domain.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/lan_domain.mrs
 ```
 
 ### lan_ip
@@ -29,17 +29,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/lan_ip.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/lan_ip.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/lan_ip.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/lan_ip.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/lan_ip.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/lan_ip.mrs
 ```
 
 ### china_process
@@ -48,12 +48,12 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/china_process.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/china_process.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/china_process.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/china_process.srs
 ```
 
 ### china_domain
@@ -62,17 +62,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/china_domain.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/china_domain.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/china_domain.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/china_domain.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/china_domain.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/china_domain.mrs
 ```
 
 ### china_ip
@@ -81,17 +81,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/china_ip.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/china_ip.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/china_ip.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/china_ip.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/china_ip.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/china_ip.mrs
 ```
 
 ### youtube_domain
@@ -100,17 +100,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/youtube_domain.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/youtube_domain.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/youtube_domain.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/youtube_domain.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/youtube_domain.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/youtube_domain.mrs
 ```
 
 ### none-cn-ai_process
@@ -119,12 +119,12 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/none-cn-ai_process.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/none-cn-ai_process.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/none-cn-ai_process.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/none-cn-ai_process.srs
 ```
 
 ### none-cn-ai_domain
@@ -133,17 +133,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/none-cn-ai_domain.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/none-cn-ai_domain.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/none-cn-ai_domain.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/none-cn-ai_domain.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/none-cn-ai_domain.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/none-cn-ai_domain.mrs
 ```
 
 ### none-cn-ai_ip
@@ -152,17 +152,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/none-cn-ai_ip.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/none-cn-ai_ip.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/none-cn-ai_ip.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/none-cn-ai_ip.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/none-cn-ai_ip.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/none-cn-ai_ip.mrs
 ```
 
 ### google_domain
@@ -171,17 +171,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/google_domain.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/google_domain.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/google_domain.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/google_domain.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/google_domain.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/google_domain.mrs
 ```
 
 ### media-sns_process
@@ -190,12 +190,12 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/media-sns_process.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/media-sns_process.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/media-sns_process.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/media-sns_process.srs
 ```
 
 ### media-sns_domain
@@ -204,17 +204,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/media-sns_domain.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/media-sns_domain.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/media-sns_domain.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/media-sns_domain.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/media-sns_domain.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/media-sns_domain.mrs
 ```
 
 ### media-sns_ip
@@ -223,17 +223,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/media-sns_ip.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/media-sns_ip.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/media-sns_ip.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/media-sns_ip.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/media-sns_ip.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/media-sns_ip.mrs
 ```
 
 ### tiktok_domain
@@ -242,17 +242,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/tiktok_domain.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/tiktok_domain.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/tiktok_domain.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/tiktok_domain.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/tiktok_domain.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/tiktok_domain.mrs
 ```
 
 ### devcode-tools_domain
@@ -261,17 +261,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/devcode-tools_domain.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/devcode-tools_domain.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/devcode-tools_domain.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/devcode-tools_domain.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/devcode-tools_domain.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/devcode-tools_domain.mrs
 ```
 
 ### global-cdn_domain
@@ -280,17 +280,17 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/global-cdn_domain.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/global-cdn_domain.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/global-cdn_domain.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/global-cdn_domain.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/global-cdn_domain.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/global-cdn_domain.mrs
 ```
 
 ### global-cdn_ip
@@ -299,33 +299,33 @@ https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/
 
 #### surge
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge/global-cdn_ip.conf
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge/global-cdn_ip.conf
 ```
 
 #### singbox
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox/global-cdn_ip.srs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox/global-cdn_ip.srs
 ```
 
 #### mihomo
 ```link
-https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo/global-cdn_ip.mrs
+https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo/global-cdn_ip.mrs
 ```
 
 ## Custom sources
 
 Hand-written rule definitions (`rules/custom/` of this repository), published as-is -- not compiled, not merged into any rule-set above. Each has its own stable per-tag URL:
 
-- `direct_china-app-process.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/custom/direct_china-app-process.json`
-- `direct_paypal.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/custom/direct_paypal.json`
-- `proxy_ai-process-claude.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/custom/proxy_ai-process-claude.json`
-- `proxy_ai-process.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/custom/proxy_ai-process.json`
-- `proxy_ai-support.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/custom/proxy_ai-support.json`
-- `proxy_devtools.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/custom/proxy_devtools.json`
-- `proxy_telegram-process.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/custom/proxy_telegram-process.json`
+- `direct_china-app-process.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/custom/direct_china-app-process.json`
+- `direct_paypal.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/custom/direct_paypal.json`
+- `proxy_ai-process-claude.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/custom/proxy_ai-process-claude.json`
+- `proxy_ai-process.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/custom/proxy_ai-process.json`
+- `proxy_ai-support.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/custom/proxy_ai-support.json`
+- `proxy_devtools.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/custom/proxy_devtools.json`
+- `proxy_telegram-process.json`: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/custom/proxy_telegram-process.json`
 
 ## Aggregate configs
 
-- Surge: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/surge.conf`
-- sing-box: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/singbox.json`
-- mihomo: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121658736/mihomo.yaml`
+- Surge: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/surge.conf`
+- sing-box: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/singbox.json`
+- mihomo: `https://fastly.jsdelivr.net/gh/AnyGong/subnexus-tools-rules@v20261219_121735100/mihomo.yaml`
