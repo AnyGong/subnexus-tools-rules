@@ -23,6 +23,10 @@ the sync writes); the rules the workspace holds are built when the repository's 
 workspace's inputs. The `<tag>.md` files in it name the tags built from those rules; the newest is the one to use. The
 wait polls for the directory and watches the workflow's run, so a build that failed ends the wait at once instead of at
 its limit.
+
+`build_repository` is the same arrangement started by hand: it asks GitHub to run the workflow on main
+(`workflow_dispatch`) and watches that run until it ends. The repository builds what it holds, whatever the workspace
+holds now; a build of rules that were not synced yet is a build of the rules before them.
 """
 from __future__ import annotations
 
@@ -62,6 +66,8 @@ RULES_PATH = Path("rules")
 BUILD_WAIT_SECONDS = 20 * 60
 POLL_SECONDS = 10
 RUN_GRACE_SECONDS = 90
+# How often a build that is going on is said to be going on (a change of its state is said at once).
+PROGRESS_SECONDS = 60
 
 _API = "https://api.github.com"
 _API_VERSION = "2022-11-28"
@@ -77,11 +83,12 @@ class SyncResult:
 
 @dataclass(frozen=True)
 class Run:
-    """One run of the repository's workflow, as the API describes it."""
+    """One run of the repository's workflow, as the API describes it (`id` is 0 where it was not asked for)."""
     status: str
     conclusion: str | None
     url: str
     sha: str
+    id: int = 0
 
 
 # ---------------------------------------------------------------------------
@@ -193,6 +200,19 @@ def _http_get(url: str, headers: dict, timeout: int) -> tuple[int, str]:
         return exc.code, exc.read().decode("utf-8", "replace")
 
 
+HttpPost = Callable[[str, dict, bytes, int], "tuple[int, str]"]
+
+
+def _http_post(url: str, headers: dict, body: bytes, timeout: int) -> tuple[int, str]:
+    """(status, body) of a POST. An HTTP error is its status; a network failure raises OSError."""
+    request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8", "replace")
+
+
 def _headers(token: str | None) -> dict:
     """The request headers; without a token the call is anonymous (enough to read a public repository)."""
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": _API_VERSION,
@@ -289,4 +309,110 @@ def wait_for_build(owner_repo: str, token: str | None, digest: str, *, synced: S
                                f"minutes{where}{why}")
         log("waiting for the repository to build the rules"
             + (f" ({run.status})" if run is not None else ""), level=Level.INFO, phase=Phase.PUBLISH)
+        sleep(poll_seconds)
+
+
+# ---------------------------------------------------------------------------
+# Build by hand
+# ---------------------------------------------------------------------------
+
+def manual_runs(owner_repo: str, token: str | None, timeout: int, *, http: Http = _http_get) -> list[Run]:
+    """The newest runs of the repository's workflow that were started by hand (`workflow_dispatch`) on main, newest
+    first. Raises PublishError when the repository cannot be asked."""
+    url = (f"{_API}/repos/{owner_repo}/actions/workflows/{WORKFLOW_FILE}/runs"
+           f"?event=workflow_dispatch&branch={BRANCH}&per_page=10")
+    try:
+        status, body = http(url, _headers(token), timeout)
+    except OSError as exc:
+        raise PublishError(f"cannot reach GitHub to read the builds of {owner_repo}: {exc}")
+    if status != 200:
+        raise PublishError(f"GitHub answered {status} when asked for the builds of {owner_repo}")
+    try:
+        return [Run(str(item["status"]), item.get("conclusion"), str(item.get("html_url", "")),
+                    str(item.get("head_sha", "")), int(item["id"]))
+                for item in json.loads(body)["workflow_runs"]]
+    except (ValueError, KeyError, TypeError):
+        raise PublishError(f"GitHub's answer about the builds of {owner_repo} cannot be read")
+
+
+def dispatch_build(owner_repo: str, token: str, timeout: int, *, post: HttpPost = _http_post) -> None:
+    """Asks GitHub to run the repository's workflow on main. Raises PublishError, in words the person can act on,
+    when GitHub does not start it."""
+    url = f"{_API}/repos/{owner_repo}/actions/workflows/{WORKFLOW_FILE}/dispatches"
+    headers = dict(_headers(token), **{"Content-Type": "application/json"})
+    try:
+        status, _ = post(url, headers, json.dumps({"ref": BRANCH}).encode("utf-8"), timeout)
+    except OSError as exc:
+        raise PublishError(f"cannot reach GitHub to start the build in {owner_repo}: {exc}")
+    if status == 204:
+        return
+    if status == 401:
+        raise PublishError("GitHub rejected the token (HTTP 401): it is wrong, expired or revoked")
+    if status in (403, 404):
+        raise PublishError(f"the token cannot start the build in {owner_repo} (HTTP {status}): it needs write access "
+                           f"to the repository's Actions, and the workflow {WORKFLOW_FILE} must be on {BRANCH} -- "
+                           f"sync the rules first if it is not")
+    if status == 422:
+        raise PublishError(f"{owner_repo} does not take a build started by hand (HTTP 422): its workflow "
+                           f"{WORKFLOW_FILE} has no workflow_dispatch trigger -- sync the rules to update it")
+    raise PublishError(f"GitHub answered {status} when asked to start the build in {owner_repo}")
+
+
+def build_repository(owner_repo: str, token: str, timeout: int, *, http: Http = _http_get,
+                     post: HttpPost = _http_post, wait_seconds: float = BUILD_WAIT_SECONDS,
+                     poll_seconds: float = POLL_SECONDS, run_grace: float = RUN_GRACE_SECONDS,
+                     progress_seconds: float = PROGRESS_SECONDS,
+                     sleep: Callable[[float], None] = time.sleep,
+                     clock: Callable[[], float] = time.monotonic) -> Run:
+    """Has the repository build now, and returns the run once it ended well. Raises PublishError when GitHub does not
+    start the build, the run did not succeed, or it did not end in `wait_seconds`.
+
+    The run is told from the runs started by hand before the request (the API answers a dispatch with no run to
+    follow): the oldest one that was not there before is this build. Its state is said when it changes and every
+    `progress_seconds` while it goes on."""
+    known = {run.id for run in manual_runs(owner_repo, token, timeout, http=http)}
+    dispatch_build(owner_repo, token, timeout, post=post)
+    log(f"asked {owner_repo} to build the rules", level=Level.INFO, phase=Phase.PUBLISH)
+
+    started = clock()
+    run: Run | None = None
+    said: str | None = None
+    said_at = started
+    last_error: PublishError | None = None
+    while True:
+        try:
+            runs = manual_runs(owner_repo, token, timeout, http=http)
+            last_error = None
+        except PublishError as exc:     # a failed question is asked again; the last one is told if time runs out
+            runs, last_error = None, exc
+        elapsed = clock() - started
+        if runs is not None:
+            if run is None:
+                fresh = [item for item in runs if item.id not in known]
+                run = fresh[-1] if fresh else None
+            else:
+                run = next((item for item in runs if item.id == run.id), run)
+        if run is None:
+            if runs is not None and elapsed > run_grace:
+                raise PublishError(f"{owner_repo} did not start a build after it was asked to -- check that GitHub "
+                                   f"Actions is enabled for it")
+        else:
+            state = run.status.replace("_", " ")
+            if run.status != said:
+                log(f"the build is {state}: {run.url or owner_repo}", level=Level.INFO, phase=Phase.PUBLISH)
+                said, said_at = run.status, clock()
+            elif run.status != "completed" and clock() - said_at >= progress_seconds:
+                log(f"the build is still {state} ({int(elapsed)} s)", level=Level.INFO, phase=Phase.PUBLISH)
+                said_at = clock()
+            if run.status == "completed":
+                if run.conclusion != "success":
+                    raise PublishError(f"the repository's build did not succeed ({run.conclusion or 'no result'}): "
+                                       f"{run.url or owner_repo}")
+                log(f"{owner_repo} built the rules", level=Level.SUCCESS, phase=Phase.PUBLISH)
+                return run
+        if elapsed >= wait_seconds:
+            where = f": {run.url}" if run is not None and run.url else ""
+            why = f" ({last_error})" if last_error is not None else ""
+            raise PublishError(f"{owner_repo} did not finish the build within {int(wait_seconds // 60)} minutes"
+                               f"{where}{why}")
         sleep(poll_seconds)
