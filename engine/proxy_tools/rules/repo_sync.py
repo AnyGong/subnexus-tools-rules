@@ -24,9 +24,11 @@ workspace's inputs. The `<tag>.md` files in it name the tags built from those ru
 wait polls for the directory and watches the workflow's run, so a build that failed ends the wait at once instead of at
 its limit.
 
-`build_repository` is the same arrangement started by hand: it asks GitHub to run the workflow on main
-(`workflow_dispatch`) and watches that run until it ends. The repository builds what it holds, whatever the workspace
-holds now; a build of rules that were not synced yet is a build of the rules before them.
+`build_if_needed` is the same arrangement started by hand, and asks the repository only for what it has not done: rules
+it built already are the answer (`built_tag`); a build that is going on, started by a push or by hand, is waited for;
+only then does `build_repository` ask GitHub to run the workflow on main (`workflow_dispatch`) and watch that run until
+it ends. The repository builds what it holds, whatever the workspace holds now; a build of rules that were not synced
+yet is a build of the rules before them.
 """
 from __future__ import annotations
 
@@ -222,10 +224,10 @@ def _headers(token: str | None) -> dict:
     return headers
 
 
-def built_tag(owner_repo: str, digest: str, token: str | None, timeout: int, *, http: Http = _http_get) -> str | None:
-    """The newest tag the repository built from the rules whose rules.sha256 is `digest`: the newest `<tag>.md` in the
-    directory `rules.sha256-tag/<digest>` of its main branch. None when the directory does not exist, which is to say
-    these rules were never built. Raises PublishError when the repository cannot be asked."""
+def built_tags(owner_repo: str, digest: str, token: str | None, timeout: int, *, http: Http = _http_get) -> list[str]:
+    """The tags the repository built from the rules whose rules.sha256 is `digest`, newest first: the `<tag>.md` files
+    in the directory `rules.sha256-tag/<digest>` of its main branch. Empty when the directory does not exist, which
+    is to say these rules were never built. Raises PublishError when the repository cannot be asked."""
     url = (f"{_API}/repos/{owner_repo}/contents/{BUILD_MARKER_DIR}/{urllib.parse.quote(digest, safe='')}"
            f"?ref={BRANCH}")
     try:
@@ -233,7 +235,7 @@ def built_tag(owner_repo: str, digest: str, token: str | None, timeout: int, *, 
     except OSError as exc:
         raise PublishError(f"cannot reach GitHub to ask whether {owner_repo} built these rules: {exc}")
     if status == 404:
-        return None
+        return []
     if status != 200:
         raise PublishError(f"GitHub answered {status} when asked whether {owner_repo} built these rules")
     try:
@@ -242,8 +244,14 @@ def built_tag(owner_repo: str, digest: str, token: str | None, timeout: int, *, 
         raise PublishError(f"GitHub's answer about the build of these rules in {owner_repo} cannot be read")
     names = [str(entry.get("name", "")) for entry in entries if isinstance(entry, dict)] \
         if isinstance(entries, list) else []
-    tags = sorted(name[:-3] for name in names if name.endswith(".md") and is_release_tag(name[:-3]))
-    return tags[-1] if tags else None
+    return sorted((name[:-3] for name in names if name.endswith(".md") and is_release_tag(name[:-3])), reverse=True)
+
+
+def built_tag(owner_repo: str, digest: str, token: str | None, timeout: int, *, http: Http = _http_get) -> str | None:
+    """The newest tag the repository built from the rules whose rules.sha256 is `digest`, or None when it never built
+    them. Raises PublishError when the repository cannot be asked."""
+    tags = built_tags(owner_repo, digest, token, timeout, http=http)
+    return tags[0] if tags else None
 
 
 def latest_run(owner_repo: str, token: str | None, timeout: int, *, head_sha: str | None = None,
@@ -257,7 +265,7 @@ def latest_run(owner_repo: str, token: str | None, timeout: int, *, head_sha: st
         runs = json.loads(body)["workflow_runs"] if status == 200 else []
         item = runs[0]
         return Run(str(item["status"]), item.get("conclusion"), str(item.get("html_url", "")),
-                   str(item.get("head_sha", "")))
+                   str(item.get("head_sha", "")), int(item.get("id", 0)))
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         return None
 
@@ -358,61 +366,131 @@ def dispatch_build(owner_repo: str, token: str, timeout: int, *, post: HttpPost 
     raise PublishError(f"GitHub answered {status} when asked to start the build in {owner_repo}")
 
 
+def run_by_id(owner_repo: str, run_id: int, token: str | None, timeout: int, *, http: Http = _http_get) -> Run:
+    """One run of the repository's workflow, as it stands now. Raises PublishError when it cannot be read."""
+    url = f"{_API}/repos/{owner_repo}/actions/runs/{run_id}"
+    try:
+        status, body = http(url, _headers(token), timeout)
+    except OSError as exc:
+        raise PublishError(f"cannot reach GitHub to read the build of {owner_repo}: {exc}")
+    if status != 200:
+        raise PublishError(f"GitHub answered {status} when asked for the build of {owner_repo}")
+    try:
+        item = json.loads(body)
+        return Run(str(item["status"]), item.get("conclusion"), str(item.get("html_url", "")),
+                   str(item.get("head_sha", "")), int(item["id"]))
+    except (ValueError, KeyError, TypeError):
+        raise PublishError(f"GitHub's answer about the build of {owner_repo} cannot be read")
+
+
+def running_build(owner_repo: str, token: str | None, timeout: int, *, http: Http = _http_get) -> Run | None:
+    """The repository's newest run of the workflow when it has not ended: a build that was asked for already, by a
+    push or by hand. None when the newest run ended, there is none, or the API cannot be read now."""
+    run = latest_run(owner_repo, token, timeout, http=http)
+    return run if run is not None and run.id and run.status != "completed" else None
+
+
+def _first_run(owner_repo: str, token: str | None, timeout: int, known: set, *, http: Http, run_grace: float,
+               poll_seconds: float, sleep: Callable[[float], None], clock: Callable[[], float],
+               started: float) -> Run:
+    """The run the request started: the oldest run started by hand that was not there before it (the API answers a
+    dispatch with no run to follow). Raises PublishError when none shows within `run_grace`."""
+    last_error: PublishError | None = None
+    while True:
+        try:
+            fresh = [item for item in manual_runs(owner_repo, token, timeout, http=http) if item.id not in known]
+            if fresh:
+                return fresh[-1]
+            last_error = None
+        except PublishError as exc:     # a failed question is asked again; the last one is told if time runs out
+            last_error = exc
+        if clock() - started > run_grace:
+            if last_error is not None:
+                raise PublishError(f"cannot tell whether {owner_repo} started the build: {last_error}")
+            raise PublishError(f"{owner_repo} did not start a build after it was asked to -- check that GitHub "
+                               f"Actions is enabled for it")
+        sleep(poll_seconds)
+
+
+def _follow(owner_repo: str, token: str | None, timeout: int, run: Run, *, http: Http, wait_seconds: float,
+            poll_seconds: float, progress_seconds: float, sleep: Callable[[float], None],
+            clock: Callable[[], float], started: float) -> Run:
+    """Watches `run` until it ends and returns it when it went well. Its state is said when it changes and every
+    `progress_seconds` while it goes on. Raises PublishError when it did not succeed or did not end in `wait_seconds`."""
+    said: str | None = None
+    said_at = started
+    last_error: PublishError | None = None
+    while True:
+        try:
+            run = run_by_id(owner_repo, run.id, token, timeout, http=http)
+            last_error = None
+        except PublishError as exc:     # a failed question is asked again; the last one is told if time runs out
+            last_error = exc
+        elapsed = clock() - started
+        state = run.status.replace("_", " ")
+        if last_error is None and run.status != said:
+            log(f"the build is {state}: {run.url or owner_repo}", level=Level.INFO, phase=Phase.PUBLISH)
+            said, said_at = run.status, clock()
+        elif last_error is None and run.status != "completed" and clock() - said_at >= progress_seconds:
+            log(f"the build is still {state} ({int(elapsed)} s)", level=Level.INFO, phase=Phase.PUBLISH)
+            said_at = clock()
+        if last_error is None and run.status == "completed":
+            if run.conclusion != "success":
+                raise PublishError(f"the repository's build did not succeed ({run.conclusion or 'no result'}): "
+                                   f"{run.url or owner_repo}")
+            log(f"{owner_repo} built the rules", level=Level.SUCCESS, phase=Phase.PUBLISH)
+            return run
+        if elapsed >= wait_seconds:
+            where = f": {run.url}" if run.url else ""
+            why = f" ({last_error})" if last_error is not None else ""
+            raise PublishError(f"{owner_repo} did not finish the build within {int(wait_seconds // 60)} minutes"
+                               f"{where}{why}")
+        sleep(poll_seconds)
+
+
 def build_repository(owner_repo: str, token: str, timeout: int, *, http: Http = _http_get,
                      post: HttpPost = _http_post, wait_seconds: float = BUILD_WAIT_SECONDS,
                      poll_seconds: float = POLL_SECONDS, run_grace: float = RUN_GRACE_SECONDS,
                      progress_seconds: float = PROGRESS_SECONDS,
                      sleep: Callable[[float], None] = time.sleep,
                      clock: Callable[[], float] = time.monotonic) -> Run:
-    """Has the repository build now, and returns the run once it ended well. Raises PublishError when GitHub does not
-    start the build, the run did not succeed, or it did not end in `wait_seconds`.
+    """Has the repository build now, unless a build is going on already (then that one is waited for, not asked for
+    again), and returns the run once it ended well. Raises PublishError when GitHub does not start the build, the run
+    did not succeed, or it did not end in `wait_seconds`.
 
-    The run is told from the runs started by hand before the request (the API answers a dispatch with no run to
-    follow): the oldest one that was not there before is this build. Its state is said when it changes and every
-    `progress_seconds` while it goes on."""
-    known = {run.id for run in manual_runs(owner_repo, token, timeout, http=http)}
-    dispatch_build(owner_repo, token, timeout, post=post)
-    log(f"asked {owner_repo} to build the rules", level=Level.INFO, phase=Phase.PUBLISH)
-
+    A run that was asked for is told from the runs started by hand before the request: the oldest one that was not
+    there before is this build."""
     started = clock()
-    run: Run | None = None
-    said: str | None = None
-    said_at = started
-    last_error: PublishError | None = None
-    while True:
-        try:
-            runs = manual_runs(owner_repo, token, timeout, http=http)
-            last_error = None
-        except PublishError as exc:     # a failed question is asked again; the last one is told if time runs out
-            runs, last_error = None, exc
-        elapsed = clock() - started
-        if runs is not None:
-            if run is None:
-                fresh = [item for item in runs if item.id not in known]
-                run = fresh[-1] if fresh else None
-            else:
-                run = next((item for item in runs if item.id == run.id), run)
-        if run is None:
-            if runs is not None and elapsed > run_grace:
-                raise PublishError(f"{owner_repo} did not start a build after it was asked to -- check that GitHub "
-                                   f"Actions is enabled for it")
-        else:
-            state = run.status.replace("_", " ")
-            if run.status != said:
-                log(f"the build is {state}: {run.url or owner_repo}", level=Level.INFO, phase=Phase.PUBLISH)
-                said, said_at = run.status, clock()
-            elif run.status != "completed" and clock() - said_at >= progress_seconds:
-                log(f"the build is still {state} ({int(elapsed)} s)", level=Level.INFO, phase=Phase.PUBLISH)
-                said_at = clock()
-            if run.status == "completed":
-                if run.conclusion != "success":
-                    raise PublishError(f"the repository's build did not succeed ({run.conclusion or 'no result'}): "
-                                       f"{run.url or owner_repo}")
-                log(f"{owner_repo} built the rules", level=Level.SUCCESS, phase=Phase.PUBLISH)
-                return run
-        if elapsed >= wait_seconds:
-            where = f": {run.url}" if run is not None and run.url else ""
-            why = f" ({last_error})" if last_error is not None else ""
-            raise PublishError(f"{owner_repo} did not finish the build within {int(wait_seconds // 60)} minutes"
-                               f"{where}{why}")
-        sleep(poll_seconds)
+    run = running_build(owner_repo, token, timeout, http=http)
+    if run is not None:
+        log(f"{owner_repo} is already building the rules: waiting for that build, not asking for another",
+            level=Level.INFO, phase=Phase.PUBLISH)
+    else:
+        known = {item.id for item in manual_runs(owner_repo, token, timeout, http=http)}
+        dispatch_build(owner_repo, token, timeout, post=post)
+        log(f"asked {owner_repo} to build the rules", level=Level.INFO, phase=Phase.PUBLISH)
+        run = _first_run(owner_repo, token, timeout, known, http=http, run_grace=run_grace,
+                         poll_seconds=poll_seconds, sleep=sleep, clock=clock, started=started)
+    return _follow(owner_repo, token, timeout, run, http=http, wait_seconds=wait_seconds,
+                   poll_seconds=poll_seconds, progress_seconds=progress_seconds, sleep=sleep, clock=clock,
+                   started=started)
+
+
+# How many of the tags a repository built from rules are told when it is asked about them.
+TAGS_SHOWN = 5
+
+
+def build_if_needed(owner_repo: str, digest: str, token: str, timeout: int, *, http: Http = _http_get,
+                    **kwargs) -> tuple[str | None, Run | None]:
+    """Has the repository build the rules whose rules.sha256 is `digest`, asking it for nothing it has done already.
+    The repository is always asked which tags it built from them, whatever was known before. Returns (tag, None), the
+    newest tag, when the repository built these rules before, and (None, run) when a build ended well. Raises
+    PublishError as `built_tags` and `build_repository` do."""
+    tags = built_tags(owner_repo, digest, token, timeout, http=http)
+    if tags:
+        older = f" and {len(tags) - TAGS_SHOWN} older" if len(tags) > TAGS_SHOWN else ""
+        shown = ", ".join(tags[:TAGS_SHOWN]) + older
+        log(f"{owner_repo} built these rules already; newest tag first: {shown} -- no build is needed",
+            level=Level.SUCCESS, phase=Phase.PUBLISH)
+        return tags[0], None
+    return None, build_repository(owner_repo, token, timeout, http=http, **kwargs)

@@ -14,6 +14,10 @@ Inputs
                               array and a "route" object holding
                               "rules"/"rule_set". Any of the three may be
                               absent; it is treated as empty and created.
+                              "route.rules" may hold the string
+                              "#import rules" (or one "@process", "@domain"
+                              or "@ip" string per rule kind) marking where
+                              the generated rules go.
     templates/mihomo.yaml     the "proxy-providers", "proxy-groups",
                               "rule-providers" and "rules" properties, with
                               "#import rule-set" (or one "@process", "@domain"
@@ -38,8 +42,9 @@ Outputs
 -------
     dist/surge.conf               template with each source spliced in
                                   directly below its own marker
-    dist/singbox.json             template with outbounds and
-                                  route.rules/route.rule_set appended
+    dist/singbox.json             template with outbounds and route.rule_set
+                                  appended, and the rules in place of the
+                                  markers of route.rules (else appended)
     dist/mihomo.yaml              template with providers, groups,
                                   rule-providers and rules spliced in
     dist/singbox-<a>-<b>.json     optional interface-bound variants, when
@@ -72,7 +77,8 @@ its half of the merge, which lets you rebuild one side without the other
 having been generated yet. A missing/unreadable TEMPLATE, a surge template
 missing either marker, a mihomo template missing one of its four
 properties or its marker, or a singbox template whose "outbounds"/"route"/
-"route.rules"/"route.rule_set" is present but the wrong JSON type, is
+"route.rules"/"route.rule_set" is present but the wrong JSON type or whose
+"route.rules" markers are bad or incomplete, is
 FATAL -- those are structural problems this script can't route around.
 
 Usage

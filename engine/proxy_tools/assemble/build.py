@@ -2,7 +2,8 @@
 `{group_<file>}` placeholders in the surge template, then splicing the
 generated proxy/rules content into each template at its own markers
 (surge.conf; the rules marker may be typed, see markers.py) or into its
-"outbounds"/"route" (singbox.json).
+"outbounds"/"route" (singbox.json, whose "route.rules" takes the same
+markers as strings).
 
 assemble/pipeline.py calls build_surge_config() and build_singbox_config()
 from main() and writes their results.
@@ -274,13 +275,61 @@ def build_surge_config(template_path: Path, proxy_conf: Path, rules_source_dir: 
 # sing-box: "outbounds" / "route.rules" / "route.rule_set"
 # ===========================================================================
 
+SINGBOX_RULES_MARKER = "#import rules"
+
+
+def _singbox_rule_type(rule: Any) -> str | None:
+    """The kind of a generated `{"rule_set": ["<slug>_<kind>"], ...}` route
+    rule, None when it is not one."""
+    tags = rule.get("rule_set") if isinstance(rule, dict) else None
+    if not isinstance(tags, list) or len(tags) != 1 or not isinstance(tags[0], str):
+        return None
+    kind = tags[0].rpartition("_")[2]
+    return kind if kind in RULE_TYPES else None
+
+
+def _place_singbox_rules(template_rules: list[Any], generated: list[Any],
+                         template_path: Path, rules_source: str) -> list[Any] | None:
+    """The template's "route.rules" with the generated rules at its marker
+    strings (see markers.py), or appended when it has none. A marker is
+    replaced, never kept: sing-box rejects a string among its rules, so any
+    other string is fatal too. None on a fatal problem, already logged."""
+    lines = [rule if isinstance(rule, str) else "" for rule in template_rules]
+    markers, problems = find_markers(lines, SINGBOX_RULES_MARKER)
+    if not problems:
+        placeholders = set(markers.values())
+        problems = [f"{rule!r} in 'route.rules' is neither a rule object nor a rules marker"
+                    for i, rule in enumerate(template_rules)
+                    if isinstance(rule, str) and i not in placeholders]
+    if problems:
+        log(f"{template_path}: {'; '.join(problems)}", level=Level.FATAL)
+        return None
+    if not markers:
+        return template_rules + generated
+
+    missing = missing_markers(SINGBOX_RULES_MARKER, markers)
+    if missing:
+        log(f"{template_path} is missing {' and '.join(missing)} marker string(s) in "
+            f"'route.rules' -- don't know where to insert generated content", level=Level.FATAL)
+        return None
+    placed = [(rule, _singbox_rule_type(rule)) for rule in generated]
+    if unplaceable_lines(markers, placed):
+        log(f"{rules_source} has route rule(s) of no known type, which only a bare "
+            f"{SINGBOX_RULES_MARKER!r} can take", level=Level.FATAL)
+        return None
+    bodies = marker_bodies(markers, placed)
+    return [out for i, rule in enumerate(template_rules) for out in bodies.get(i, [rule])]
+
+
 def build_singbox_config(template_path: Path, proxy_singbox: Path,
                          rules_source_dir: Path,
                          cdn_base_url: str | None = None) -> dict[str, Any] | None:
     """The template's JSON object with the proxy outbounds appended to
-    "outbounds" and the rules aggregate's route entries appended to
+    "outbounds" and the rules aggregate's route entries added to
     "route.rules"/"route.rule_set". Existing entries keep their original
-    order ahead of what's appended; a missing key is created empty.
+    order; a missing key is created empty. What is added goes after them,
+    except that "route.rules" may name its own places with marker strings
+    (see _place_singbox_rules()).
 
     A missing or unreadable SOURCE is an ERROR contributing nothing. A
     missing/unparseable template, or one where any of those four keys is
@@ -367,6 +416,10 @@ def build_singbox_config(template_path: Path, proxy_singbox: Path,
         if not isinstance(rules_rule_set, list):
             rules_rule_set = []
 
+    merged_rules = _place_singbox_rules(route_rules, rules_rules, template_path, rules_source)
+    if merged_rules is None:
+        return None
+
     initial_path_prefix = load_singbox_rule_set_initial_path(SETTINGS_CONFIG)
     combined_rule_sets = route_rule_set + rules_rule_set
 
@@ -395,7 +448,7 @@ def build_singbox_config(template_path: Path, proxy_singbox: Path,
     merged["outbounds"] = outbounds + proxy_outbounds
     merged["route"] = {
         **route,
-        "rules": route_rules + rules_rules,
+        "rules": merged_rules,
         "rule_set": combined_rule_sets,
     }
 

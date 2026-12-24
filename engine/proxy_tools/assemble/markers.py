@@ -1,8 +1,10 @@
-"""The rule insertion markers of the Surge and mihomo templates.
+"""The rule insertion markers of the Surge, mihomo and sing-box templates.
 
 A marker is a comment line of a template (`#import rules` in surge.conf,
 `#import rule-set` in mihomo.yaml) that says where the generated rule lines
-go. A typed marker takes only the rule-sets of one kind, the kind being the
+go. JSON has no comments, so in singbox.json it is a string element of
+"route.rules" (`"#import rules"`), which the generated rules replace. A typed
+marker takes only the rule-sets of one kind, the kind being the
 suffix of a rule-set's tag (`<slug>_<kind>`, see rules/rule_types.py):
 
     <marker>@process   the `*_process` rule-sets
@@ -18,13 +20,14 @@ rules land somewhere else, or nowhere.
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from ..rules.rule_types import RULE_TYPES
 
 # {rule type, or None for the bare marker: its line index}
 Markers = dict["str | None", int]
-# [(generated rule line, its rule type or None when it has none)], in emission order
-PlacedLines = list[tuple[str, "str | None"]]
+# [(generated rule line or sing-box rule object, its rule type or None when it has none)], in emission order
+PlacedLines = list[tuple[Any, "str | None"]]
 
 
 def marker_name(marker: str, rule_type: str | None) -> str:
@@ -63,12 +66,12 @@ def missing_markers(marker: str, markers: Markers) -> list[str]:
     return [repr(marker_name(marker, t)) for t in RULE_TYPES if t not in markers]
 
 
-def unplaceable_lines(markers: Markers, placed: PlacedLines) -> list[str]:
+def unplaceable_lines(markers: Markers, placed: PlacedLines) -> list[Any]:
     """The generated lines of no known type, which only a bare marker can take."""
     return [] if None in markers else [line for line, rule_type in placed if rule_type is None]
 
 
-def marker_bodies(markers: Markers, placed: PlacedLines) -> dict[int, list[str]]:
+def marker_bodies(markers: Markers, placed: PlacedLines) -> dict[int, list[Any]]:
     """{marker line index: the generated lines that go below it}."""
     typed = {t for t in markers if t is not None}
     return {idx: [line for line, rule_type in placed
