@@ -171,6 +171,7 @@ payload:
   - '+.gemma.ai'
   - '+.generativeai.google'
   - '+.generativelanguage.googleapis.com'
+  - '+.google.ai'
   - '+.jules.google'
   - '+.jules.google.com'
   - '+.labs.google'
