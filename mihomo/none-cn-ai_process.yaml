@@ -14,6 +14,8 @@ payload:
   - 'PROCESS-NAME,codex'
   - 'PROCESS-NAME,Antigravity'
   - 'PROCESS-NAME,Antigravity.exe'
+  - 'PROCESS-NAME,agy'
+  - 'PROCESS-NAME,agy.exe'
   - 'PROCESS-NAME,antigravity'
   - 'PROCESS-NAME,Cursor'
   - 'PROCESS-NAME,Cursor.exe'
