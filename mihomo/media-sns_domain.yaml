@@ -78,6 +78,7 @@ payload:
   - 'steamvideo-a.akamaihd.net'
   - 'xz.pphimalayanrt.com'
   - 'fbcdn-a.akamaihd.net'
+  - 'ads-api.twitter.com'
   - 'o30969.ingest.us.sentry.io'
   - 'discord-attachments-uploads-prd.storage.googleapis.com'
   - 'hammerandchisel.ssl.zendesk.com'
